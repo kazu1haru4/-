@@ -1206,13 +1206,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
     const mine=proposer?(t.proposer_inventory_ids||[]):(t.recipient_inventory_ids||[]);
     const theirs=proposer?(t.recipient_inventory_ids||[]):(t.proposer_inventory_ids||[]);
     const pending=t.status==='pending';
-    const incoming=!proposer&&pending&&!t.recipient_confirmed;
+    const incoming=!proposer&&pending&&!(t.recipient_inventory_ids||[]).length;
     const needConfirm=pending && ((proposer&&!t.proposer_confirmed)||(!proposer&&!t.recipient_confirmed));
     const status=t.status==='completed'?'✅ 交換完了':t.status==='cancelled'?'キャンセル済み':incoming?'相手からの申請・交換キャラ選択待ち':needConfirm?'確認待ち':'相手の確認待ち';
     const ids=arr=>arr.length?`${arr.length}体`:'0体（キャラなし）';
     let controls='';
-    if(incoming){
-      controls=`<div class="tradeStatus">あなたが渡すキャラを選んでから承認してね（最大10体）。</div><div class="tradePickGrid" data-trade-recipient-picks="${tradeEsc(t.id)}"></div><div class="tradeItemActions" style="margin-top:8px"><button data-trade-accept="${tradeEsc(t.id)}">🤝 選んだキャラで承認</button><button class="secondary" data-trade-cancel="${tradeEsc(t.id)}">拒否する</button></div>`;
+    if(!proposer&&pending){
+      controls=`<div class="tradeStatus">交換に出すキャラを選択・変更できるよ。内容を変更すると、2人の承認は自動的にOFFになるよ（最大10体）。</div><div class="tradePickGrid" data-trade-recipient-picks="${tradeEsc(t.id)}"></div><div class="tradeItemActions" style="margin-top:8px"><button data-trade-accept="${tradeEsc(t.id)}">🔄 この内容に設定・変更</button>${needConfirm?`<button data-trade-confirm="${tradeEsc(t.id)}">✅ この交換を確認</button>`:''}<button class="secondary" data-trade-cancel="${tradeEsc(t.id)}">✖ 拒否・キャンセル</button></div>`;
     }else if(pending){
       controls=`<div class="tradeItemActions">${needConfirm?`<button data-trade-confirm="${tradeEsc(t.id)}">✅ この交換を確認</button>`:''}<button class="secondary" data-trade-cancel="${tradeEsc(t.id)}">✖ キャンセル</button></div>`;
     }
@@ -1220,19 +1220,23 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
    }).join('');
    for(const t of items){
     const proposer=String(t.proposer_user_id)===uid;
-    if(!proposer&&t.status==='pending'&&!t.recipient_confirmed){
+    if(!proposer&&t.status==='pending'){
      const hostPick=host.querySelector(`[data-trade-recipient-picks="${CSS.escape(String(t.id))}"]`);
      if(hostPick){
       const inv=state?.inventory||[];
-      hostPick.innerHTML=inv.length?inv.map(c=>`<button type="button" class="tradePick" data-trade-rec-pick="${tradeEsc(t.id)}" data-inventory-id="${tradeEsc(c.id)}"><span class="art">${characterArt(c)}</span><span class="tradePickInfo"><strong>${tradeEsc(c.name)}</strong><small>${tradeEsc(c.rarity)}</small></span></button>`).join(''):'<div class="hint">交換に出せるキャラがいないよ。</div>';
+      const initial=(t.recipient_inventory_ids||[]).map(String);
+      hostPick.dataset.selected=initial.join(',');
+      hostPick.dataset.committed=initial.join(',');
+      const initialSet=new Set(initial);
+      hostPick.innerHTML=inv.length?inv.map(c=>`<button type="button" class="tradePick ${initialSet.has(String(c.id))?'selected':''}" data-trade-rec-pick="${tradeEsc(t.id)}" data-inventory-id="${tradeEsc(c.id)}"><span class="art">${characterArt(c)}</span><span class="tradePickInfo"><strong>${tradeEsc(c.name)}</strong><small>${tradeEsc(c.rarity)}${c.mutation?' · '+tradeEsc(c.mutation):''}${c.trait?' · '+tradeEsc(c.trait):''}</small></span></button>`).join(''):'<div class="hint">交換に出せるキャラがいないよ。</div>';
       hostPick.querySelectorAll('[data-trade-rec-pick]').forEach(b=>b.addEventListener('click',()=>{
-       const tid=b.dataset.tradeRecPick;
        const selected=new Set((hostPick.dataset.selected||'').split(',').filter(Boolean));
        const id=b.dataset.inventoryId;
        if(selected.has(id))selected.delete(id);
        else if(selected.size<10)selected.add(id);
        else {tradeStatus('tradeCreateStatus','選べるのは最大10体までだよ。',true);return;}
        hostPick.dataset.selected=[...selected].join(',');
+       hostPick.dataset.dirty=hostPick.dataset.selected===hostPick.dataset.committed?'0':'1';
        hostPick.querySelectorAll('[data-trade-rec-pick]').forEach(x=>x.classList.toggle('selected',selected.has(x.dataset.inventoryId)));
       }));
      }
@@ -1243,7 +1247,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
     const ids=(picks?.dataset.selected||'').split(',').filter(Boolean);
     if(ids.length<1||ids.length>10){tradeStatus('tradeCreateStatus','交換に出すキャラを1〜10体選んでね。',true);return;}
     b.disabled=true;
-    try{const {data,error}=await db.rpc('brainrot_trade_respond',{input_trade_id:tid,input_inventory_ids:ids,input_accept:true});if(error)throw error;if(!data?.ok)throw new Error(data?.message||'承認できなかったよ');tradeStatus('tradeCreateStatus','承認したよ！相手の確認を待ってね。');await loadTradeList();}
+    try{const {data,error}=await db.rpc('brainrot_trade_respond',{input_trade_id:tid,input_inventory_ids:ids,input_accept:true});if(error)throw error;if(!data?.ok)throw new Error(data?.message||'承認できなかったよ');tradeStatus('tradeCreateStatus',data?.message||'交換内容を保存したよ。');await loadTradeList();}
     catch(e){tradeStatus('tradeCreateStatus','承認エラー：'+(e.message||String(e)),true);b.disabled=false;}
    }));
    host.querySelectorAll('[data-trade-confirm]').forEach(b=>b.addEventListener('click',async()=>{
@@ -1272,6 +1276,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
   finally{tradeBusy=false;b.disabled=false;}
  });
  $('tradeRefreshButton').addEventListener('click',loadTradeList);
+ // トレード画面を開いている間は定期更新。選択内容を編集中は入力を消さない。
+ setInterval(()=>{if(tradeOverlay.classList.contains('show')&&!$('tradeList')?.querySelector('[data-dirty="1"]'))loadTradeList();},5000);
  $('tradeClose').addEventListener('click',closeTrade);
  tradeOverlay.addEventListener('click',e=>{if(e.target===tradeOverlay)closeTrade();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tradeOverlay.classList.contains('show'))closeTrade();});
