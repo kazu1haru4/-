@@ -402,6 +402,26 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
       background: var(--theme-light);
     }
 
+
+    /* ホーム天気カード */
+    .weather-card-main{display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px;background:linear-gradient(135deg,#f2f5ff,#fff8ed)}
+    .weather-card-icon{font-size:48px;line-height:1;flex-shrink:0}
+    .weather-card-temp{font-size:30px;font-weight:800;color:#333;line-height:1.1}
+    .weather-card-desc{font-size:13px;color:#665b86;font-weight:700;margin-top:5px}
+    .weather-card-location{font-size:12px;color:#888;margin-top:4px}
+    .weather-card-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+    .weather-card-detail{padding:10px 7px;border-radius:13px;background:#faf9ff;text-align:center;min-width:0}
+    .weather-card-detail strong{display:block;font-size:15px;color:var(--theme-text);margin-top:4px}
+    .weather-card-detail span{font-size:11px;color:#888}
+    .weather-card-actions{display:flex;gap:8px;margin-top:10px}
+    .weather-card-actions button{flex:1;min-width:0;border:0;border-radius:12px;padding:11px 8px;background:var(--theme-light);color:var(--theme-text);font-size:12px;font-weight:800}
+    .weather-card-actions button:disabled{opacity:.55}
+    .weather-card-status{font-size:12px;color:#888;margin-top:9px;min-height:17px;text-align:center}
+    .weather-manual{display:none;gap:7px;margin-top:10px}
+    .weather-manual.visible{display:flex}
+    .weather-manual input{min-width:0;flex:1;border:1px solid #e4def5;border-radius:11px;padding:10px;font-size:14px}
+    .weather-manual button{border:0;border-radius:11px;padding:0 13px;background:var(--theme);color:#fff;font-weight:800}
+
 </style>
 </head>
 
@@ -463,6 +483,35 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     </div>
     <p id="dashboardEditingNote" class="dashboard-editing-note">表示設定を切り替えたり、カードをドラッグまたは↑↓ボタンで並べ替えたりできます。変更はこの端末に保存されます。</p>
     <div id="dashboardCards" class="dashboard-cards">
+
+      <!-- 今日の天気 -->
+      <section class="dashboard-card" data-card-key="weather" draggable="false">
+        <div class="dashboard-card-head"><h2 class="dashboard-card-title">🌤️ 今日の天気</h2><div class="dashboard-card-tools"><button type="button" data-move="up" aria-label="上へ">↑</button><button type="button" data-move="down" aria-label="下へ">↓</button><label><input type="checkbox" data-card-visible checked>表示</label></div></div>
+        <div class="weather-card-main">
+          <div class="weather-card-icon" id="homeWeatherIcon" aria-hidden="true">🌤️</div>
+          <div style="min-width:0;flex:1">
+            <div class="weather-card-temp" id="homeWeatherTemp">--°</div>
+            <div class="weather-card-desc" id="homeWeatherDescription">天気を取得できます</div>
+            <div class="weather-card-location" id="homeWeatherLocation">現在地または地域を選択</div>
+          </div>
+        </div>
+        <div class="weather-card-details">
+          <div class="weather-card-detail"><span>最高 / 最低</span><strong id="homeWeatherHighLow">--° / --°</strong></div>
+          <div class="weather-card-detail"><span>今日の最大降水確率</span><strong id="homeWeatherRain">--%</strong></div>
+          <div class="weather-card-detail"><span>風速</span><strong id="homeWeatherWind">-- km/h</strong></div>
+        </div>
+        <div class="weather-card-actions">
+          <button type="button" id="homeWeatherLocateButton">📍 現在地で取得</button>
+          <button type="button" id="homeWeatherManualButton">地域を指定</button>
+        </div>
+        <div class="weather-manual" id="homeWeatherManual">
+          <input type="text" id="homeWeatherCityInput" maxlength="60" placeholder="例：東京都世田谷区" aria-label="天気を調べる地域">
+          <button type="button" id="homeWeatherSearchButton">検索</button>
+        </div>
+        <div class="weather-card-status" id="homeWeatherStatus" role="status" aria-live="polite">位置情報は天気取得時だけ使用します。</div>
+        <div style="margin-top:5px;text-align:center;font-size:10px;color:#aaa">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo.com</a></div>
+      </section>
+
       <!-- 友達の活動 -->
       <section class="dashboard-card" data-card-key="friends-activity" draggable="false">
         <div class="dashboard-card-head"><h2 class="dashboard-card-title">👥 友達の活動</h2><div class="dashboard-card-tools"><button type="button" data-move="up" aria-label="上へ">↑</button><button type="button" data-move="down" aria-label="下へ">↓</button><label><input type="checkbox" data-card-visible checked>表示</label></div></div>
@@ -760,8 +809,155 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
       root.addEventListener("dragend",()=>{if(dragging)dragging.classList.remove("dragging");dragging=null;root.querySelectorAll(".drop-target").forEach(c=>c.classList.remove("drop-target"));saveDashboardLayout();});
       applyDashboardLayout();
     }
+
+
+    // =========================
+    // ホーム天気カード（Open-Meteo）
+    // =========================
+    let homeWeatherCache = null;
+    let homeWeatherBusy = false;
+
+    function homeWeatherCodeInfo(code, isDay = 1) {
+      if (code === 0) return {icon: isDay ? "☀️" : "🌙", text: "快晴"};
+      if (code === 1) return {icon: isDay ? "🌤️" : "🌙", text: "おおむね晴れ"};
+      if (code === 2) return {icon: "⛅", text: "晴れ時々くもり"};
+      if (code === 3) return {icon: "☁️", text: "くもり"};
+      if ([45,48].includes(code)) return {icon: "🌫️", text: "霧"};
+      if ([51,53,55,56,57].includes(code)) return {icon: "🌦️", text: "霧雨"};
+      if ([61,63,65,66,67,80,81,82].includes(code)) return {icon: "🌧️", text: "雨"};
+      if ([71,73,75,77,85,86].includes(code)) return {icon: "🌨️", text: "雪"};
+      if ([95,96,99].includes(code)) return {icon: "⛈️", text: "雷雨"};
+      return {icon: "🌤️", text: "天気情報"};
+    }
+
+    function homeWeatherSetStatus(message) {
+      const el = document.getElementById("homeWeatherStatus");
+      if (el) el.textContent = message;
+    }
+
+    function homeWeatherSetBusy(busy) {
+      homeWeatherBusy = busy;
+      ["homeWeatherLocateButton", "homeWeatherSearchButton"].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.disabled = busy;
+      });
+    }
+
+    async function loadHomeWeather(latitude, longitude, locationLabel) {
+      if (homeWeatherBusy) return;
+      const now = Date.now();
+      if (homeWeatherCache && now - homeWeatherCache.savedAt < 30 * 60 * 1000 &&
+          Math.abs(homeWeatherCache.latitude - latitude) < 0.005 &&
+          Math.abs(homeWeatherCache.longitude - longitude) < 0.005) {
+        renderHomeWeather(homeWeatherCache.data, locationLabel || homeWeatherCache.locationLabel);
+        homeWeatherSetStatus("30分以内の取得データを表示しています。");
+        return;
+      }
+
+      homeWeatherSetBusy(true);
+      homeWeatherSetStatus("天気を取得しています…");
+      try {
+        const params = new URLSearchParams({
+          latitude: String(latitude),
+          longitude: String(longitude),
+          current: "temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m",
+          hourly: "precipitation_probability",
+          daily: "weather_code,temperature_2m_max,temperature_2m_min",
+          forecast_days: "1",
+          timezone: "auto"
+        });
+        const response = await fetch("https://api.open-meteo.com/v1/forecast?" + params.toString(), {cache:"no-store"});
+        if (!response.ok) throw new Error("天気サービスに接続できませんでした。");
+        const data = await response.json();
+        if (!data?.current || !data?.daily) throw new Error("天気データを取得できませんでした。");
+        homeWeatherCache = {latitude, longitude, savedAt:Date.now(), data, locationLabel};
+        renderHomeWeather(data, locationLabel);
+        homeWeatherSetStatus("最終取得：" + new Date().toLocaleTimeString("ja-JP", {hour:"2-digit",minute:"2-digit"}) + "（30分間キャッシュ）");
+      } catch (error) {
+        console.warn("天気取得エラー:", error);
+        homeWeatherSetStatus(error.message || "天気を取得できませんでした。時間をおいて再試行してください。");
+      } finally {
+        homeWeatherSetBusy(false);
+      }
+    }
+
+    function renderHomeWeather(data, locationLabel) {
+      const current = data.current || {};
+      const daily = data.daily || {};
+      const info = homeWeatherCodeInfo(Number(current.weather_code), Number(current.is_day));
+      const rainValues = (data.hourly?.precipitation_probability || []).slice(0, 24).filter(v => v !== null && v !== undefined).map(Number);
+      const rain = rainValues.length ? Math.max(...rainValues) : null;
+      document.getElementById("homeWeatherIcon").textContent = info.icon;
+      document.getElementById("homeWeatherTemp").textContent = Number.isFinite(Number(current.temperature_2m)) ? Math.round(Number(current.temperature_2m)) + "°" : "--°";
+      document.getElementById("homeWeatherDescription").textContent = info.text + (current.apparent_temperature != null ? "・体感 " + Math.round(Number(current.apparent_temperature)) + "°" : "");
+      document.getElementById("homeWeatherLocation").textContent = locationLabel || "指定した地域";
+      const high = daily.temperature_2m_max?.[0], low = daily.temperature_2m_min?.[0];
+      document.getElementById("homeWeatherHighLow").textContent = high == null || low == null ? "--° / --°" : Math.round(high) + "° / " + Math.round(low) + "°";
+      document.getElementById("homeWeatherRain").textContent = rain === null ? "--%" : rain + "%";
+      document.getElementById("homeWeatherWind").textContent = current.wind_speed_10m == null ? "-- km/h" : Math.round(Number(current.wind_speed_10m)) + " km/h";
+    }
+
+    function setupHomeWeather() {
+      const locateButton = document.getElementById("homeWeatherLocateButton");
+      const manualButton = document.getElementById("homeWeatherManualButton");
+      const searchButton = document.getElementById("homeWeatherSearchButton");
+      const manualArea = document.getElementById("homeWeatherManual");
+      locateButton?.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          homeWeatherSetStatus("この端末では位置情報を利用できません。地域を指定してください。");
+          manualArea?.classList.add("visible");
+          return;
+        }
+        homeWeatherSetBusy(true);
+        homeWeatherSetStatus("位置情報を確認しています…");
+        navigator.geolocation.getCurrentPosition(
+          position => {
+            homeWeatherSetBusy(false);
+            loadHomeWeather(position.coords.latitude, position.coords.longitude, "現在地周辺");
+          },
+          error => {
+            homeWeatherSetBusy(false);
+            const message = error.code === 1 ? "位置情報が許可されませんでした。地域を指定できます。" : "位置情報を取得できませんでした。地域を指定してください。";
+            homeWeatherSetStatus(message);
+            manualArea?.classList.add("visible");
+          },
+          {enableHighAccuracy:false, timeout:12000, maximumAge:10*60*1000}
+        );
+      });
+      manualButton?.addEventListener("click", () => {
+        manualArea?.classList.toggle("visible");
+        document.getElementById("homeWeatherCityInput")?.focus();
+      });
+      searchButton?.addEventListener("click", async () => {
+        if (homeWeatherBusy) return;
+        const input = document.getElementById("homeWeatherCityInput");
+        const city = String(input?.value || "").trim();
+        if (!city) { homeWeatherSetStatus("地域名を入力してください。"); return; }
+        homeWeatherSetBusy(true);
+        homeWeatherSetStatus("地域を検索しています…");
+        try {
+          const params = new URLSearchParams({name:city,count:"1",language:"ja",format:"json"});
+          const response = await fetch("https://geocoding-api.open-meteo.com/v1/search?" + params.toString(), {cache:"no-store"});
+          if (!response.ok) throw new Error("地域を検索できませんでした。");
+          const result = await response.json();
+          const place = result.results?.[0];
+          if (!place) throw new Error("地域が見つかりませんでした。別の地名で試してください。");
+          const label = [place.name, place.admin1, place.country].filter(Boolean).join("・");
+          homeWeatherSetBusy(false);
+          await loadHomeWeather(Number(place.latitude), Number(place.longitude), label);
+        } catch (error) {
+          homeWeatherSetBusy(false);
+          homeWeatherSetStatus(error.message || "地域を検索できませんでした。");
+        }
+      });
+      document.getElementById("homeWeatherCityInput")?.addEventListener("keydown", event => {
+        if (event.key === "Enter") searchButton?.click();
+      });
+    }
+
     async function loadHomeDashboard(username) {
       setupDashboardEditor();
+      setupHomeWeather();
       await Promise.allSettled([
         loadDashboardProfile(username),
         loadDashboardOnlineFriends(username),
