@@ -111,7 +111,7 @@ body.featureModalOpen{overflow:hidden}
 .tradePickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .tradePick{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;padding:8px;border:1px solid var(--line);border-radius:11px;background:#20203b;color:var(--text)}
 .tradePick.selected{border:2px solid var(--cyan);background:#173a4a}.tradePick .art{width:42px;height:42px;flex:0 0 42px;margin:0;font-size:25px}.tradePick .art img{max-height:40px}.tradePickInfo{min-width:0;overflow-wrap:anywhere}.tradePickInfo strong{display:block;font-size:12px}.tradePickInfo small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
-.tradeAction{width:100%;margin-top:8px}.tradeItem{padding:10px;border:1px solid var(--line);border-radius:11px;background:#20203b;margin-top:8px;overflow-wrap:anywhere}.tradeItem p{margin:5px 0;color:var(--muted);font-size:12px}.tradeItemActions{display:flex;gap:7px;flex-wrap:wrap}.tradeItemActions button{flex:1;min-width:100px;padding:9px}.tradeStatus{font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:8px}
+.tradeAction{width:100%;margin-top:8px}.tradeItem{padding:10px;border:1px solid var(--line);border-radius:11px;background:#20203b;margin-top:8px;overflow-wrap:anywhere}.tradeItem p{margin:5px 0;color:var(--muted);font-size:12px}.tradeItemActions{display:flex;gap:7px;flex-wrap:wrap}.tradeItemActions button{flex:1;min-width:100px;padding:9px}.tradeStatus{font-size:12px;color:var(--muted);white-space:pre-wrap;margin-top:8px}.tradeOfferCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.tradeOfferSide{min-width:0;padding:9px;border:1px solid var(--line);border-radius:10px;background:#141429}.tradeOfferSide>strong{display:block;font-size:12px;margin-bottom:7px}.tradeOfferCards{display:grid;gap:6px}.tradeOfferCard{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border-radius:8px;background:#252541}.tradeOfferCard .art{width:36px;height:36px;flex:0 0 36px;margin:0;font-size:22px}.tradeOfferCard .art img{max-height:34px}.tradeOfferCardInfo{min-width:0;overflow-wrap:anywhere}.tradeOfferCardInfo b{display:block;font-size:11px}.tradeOfferCardInfo small{display:block;font-size:10px;color:var(--muted);margin-top:2px}@media(max-width:420px){.tradeOfferCompare{grid-template-columns:1fr}}
 @media(max-width:420px){.tradeHead{padding:10px}.tradeHead h2{font-size:17px}.tradeBody{padding:9px}.tradePickGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.tradePick{padding:6px;gap:6px}.tradePick .art{width:34px;height:34px;flex-basis:34px}.tradePickInfo strong{font-size:11px}}
 body.tradeModalOpen{overflow:hidden}
 
@@ -1201,10 +1201,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
    if(error)throw error;
    const items=data||[];
    if(!items.length){host.innerHTML='<div class="hint" style="margin-top:10px">トレードはまだないよ。</div>';return;}
+   const detailRows=await Promise.all(items.map(async t=>{try{const r=await db.rpc('brainrot_trade_details',{input_trade_id:t.id});if(r.error)throw r.error;return [String(t.id),r.data||null];}catch(e){return [String(t.id),null];}}));
+   const tradeDetails=new Map(detailRows);
    host.innerHTML=items.map(t=>{
     const proposer=String(t.proposer_user_id)===uid,other=proposer?t.recipient_user_id:t.proposer_user_id;
     const mine=proposer?(t.proposer_inventory_ids||[]):(t.recipient_inventory_ids||[]);
     const theirs=proposer?(t.recipient_inventory_ids||[]):(t.proposer_inventory_ids||[]);
+    const detail=tradeDetails.get(String(t.id))||{};
+    const proposerItems=detail.proposer_items||[],recipientItems=detail.recipient_items||[];
+    const renderOffer=list=>list.length?list.map(c=>`<div class="tradeOfferCard"><span class="art">${characterArt(c)}</span><span class="tradeOfferCardInfo"><b>${tradeEsc(c.name||c.character_id||'キャラクター')}</b><small>${tradeEsc(c.rarity||'レア度不明')}${c.mutation?' · 🧬 '+tradeEsc(c.mutation):''}${c.trait?' · ✨ '+tradeEsc(String(c.trait).replaceAll(',', '・')):''}</small></span></div>`).join(''):'<span class="hint">まだ選択されていないよ</span>';
+    const ownOffer=proposer?proposerItems:recipientItems,otherOffer=proposer?recipientItems:proposerItems;
     const pending=t.status==='pending';
     const incoming=!proposer&&pending&&!(t.recipient_inventory_ids||[]).length;
     const needConfirm=pending && ((proposer&&!t.proposer_confirmed)||(!proposer&&!t.recipient_confirmed));
@@ -1216,7 +1222,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('encyclopediaOver
     }else if(pending){
       controls=`<div class="tradeItemActions">${needConfirm?`<button data-trade-confirm="${tradeEsc(t.id)}">✅ この交換を確認</button>`:''}<button class="secondary" data-trade-cancel="${tradeEsc(t.id)}">✖ キャンセル</button></div>`;
     }
-    return `<article class="tradeItem"><strong>${proposer?'📨 自分から申請':'📩 相手から申請'}：${tradeEsc(other)}</strong><p>状態：${status}</p><p>自分が出す：${ids(mine)} ／ 相手が出す：${ids(theirs)}</p><p class="hint">作成：${tradeEsc(new Date(t.created_at).toLocaleString('ja-JP'))}</p>${controls}</article>`;
+    return `<article class="tradeItem"><strong>${proposer?'📨 自分から申請':'📩 相手から申請'}：${tradeEsc(other)}</strong><p>状態：${status}</p><div class="tradeOfferCompare"><section class="tradeOfferSide"><strong>🎁 自分が出す（${ids(mine)}）</strong><div class="tradeOfferCards">${renderOffer(ownOffer)}</div></section><section class="tradeOfferSide"><strong>📦 相手が出す（${ids(theirs)}）</strong><div class="tradeOfferCards">${renderOffer(otherOffer)}</div></section></div><p class="hint">作成：${tradeEsc(new Date(t.created_at).toLocaleString('ja-JP'))}</p>${controls}</article>`;
    }).join('');
    for(const t of items){
     const proposer=String(t.proposer_user_id)===uid;
