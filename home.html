@@ -422,6 +422,19 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     .weather-manual input{min-width:0;flex:1;border:1px solid #e4def5;border-radius:11px;padding:10px;font-size:14px}
     .weather-manual button{border:0;border-radius:11px;padding:0 13px;background:var(--theme);color:#fff;font-weight:800}
 
+    /* ホーム地震情報カード */
+    .earthquake-main{padding:13px;border-radius:16px;background:linear-gradient(135deg,#fff3f0,#fff9f3)}
+    .earthquake-place{font-size:18px;font-weight:800;color:#333;line-height:1.4}
+    .earthquake-time{font-size:12px;color:#888;margin-top:4px}
+    .earthquake-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+    .earthquake-detail{padding:10px 6px;border-radius:12px;background:#fff;text-align:center;min-width:0}
+    .earthquake-detail span{display:block;font-size:11px;color:#888}
+    .earthquake-detail strong{display:block;font-size:15px;color:#5e50c9;margin-top:4px;overflow-wrap:anywhere}
+    .earthquake-tsunami{font-size:13px;font-weight:800;margin-top:10px;padding:10px;border-radius:12px;background:#fff;text-align:center;color:#555}
+    .earthquake-actions{display:flex;gap:8px;margin-top:10px}
+    .earthquake-actions button,.earthquake-actions a{flex:1;min-width:0;text-align:center;border:0;border-radius:12px;padding:11px 8px;background:var(--theme-light);color:var(--theme-text);font-size:12px;font-weight:800;text-decoration:none}
+    .earthquake-status{font-size:11px;color:#999;margin-top:9px;text-align:center;min-height:16px}
+
 </style>
 </head>
 
@@ -510,6 +523,27 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
         </div>
         <div class="weather-card-status" id="homeWeatherStatus" role="status" aria-live="polite">位置情報は天気取得時だけ使用します。</div>
         <div style="margin-top:5px;text-align:center;font-size:10px;color:#aaa">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" style="color:inherit">Open-Meteo.com</a></div>
+      </section>
+
+      <!-- 最新の地震情報 -->
+      <section class="dashboard-card" data-card-key="earthquake" draggable="false">
+        <div class="dashboard-card-head"><h2 class="dashboard-card-title">🌏 最新の震度3以上の地震</h2><div class="dashboard-card-tools"><button type="button" data-move="up" aria-label="上へ">↑</button><button type="button" data-move="down" aria-label="下へ">↓</button><label><input type="checkbox" data-card-visible checked>表示</label></div></div>
+        <div class="earthquake-main">
+          <div class="earthquake-place" id="homeEarthquakePlace">地震情報を取得しています…</div>
+          <div class="earthquake-time" id="homeEarthquakeTime">最新の発表を確認中</div>
+          <div class="earthquake-details">
+            <div class="earthquake-detail"><span>最大震度</span><strong id="homeEarthquakeScale">--</strong></div>
+            <div class="earthquake-detail"><span>マグニチュード</span><strong id="homeEarthquakeMagnitude">--</strong></div>
+            <div class="earthquake-detail"><span>深さ</span><strong id="homeEarthquakeDepth">--</strong></div>
+          </div>
+          <div class="earthquake-tsunami" id="homeEarthquakeTsunami">津波情報を確認中…</div>
+        </div>
+        <div class="earthquake-actions">
+          <button type="button" id="homeEarthquakeRefresh">🔄 最新情報を更新</button>
+          <a href="https://www.jma.go.jp/bosai/map.html#contents=earthquake_map" target="_blank" rel="noopener noreferrer">気象庁の地震情報 ↗</a>
+        </div>
+        <div class="earthquake-status" id="homeEarthquakeStatus" role="status" aria-live="polite">最大震度3以上の最新の地震だけを表示します。約5分ごとに自動更新します。</div>
+        <div style="margin-top:5px;text-align:center;font-size:10px;color:#aaa">情報提供：P2P地震情報（気象庁発表情報を含む）</div>
       </section>
 
       <!-- 友達の活動 -->
@@ -955,9 +989,126 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
       });
     }
 
+
+    // =========================
+    // 地震情報（P2P地震情報 API v2）
+    // =========================
+    let homeEarthquakeTimer = null;
+    let homeEarthquakeBusy = false;
+
+    function homeEarthquakeText(value, fallback="--") {
+      return value === null || value === undefined || value === "" ? fallback : String(value);
+    }
+
+    function homeEarthquakeScale(value) {
+      const n = Number(value);
+      const labels = {10:"1",20:"2",30:"3",40:"4",45:"5弱",50:"5強",55:"6弱",60:"6強",70:"7"};
+      return labels[n] ? "震度" + labels[n] : (Number.isFinite(n) && n > 0 ? "震度" + n : "情報なし");
+    }
+
+    // P2P地震情報の最大震度コードを数値化。震度3以上のみ表示対象。
+    function homeEarthquakeScaleRank(item) {
+      const eq = item?.earthquake || item || {};
+      const raw = eq.maxScale ?? item?.maxScale ?? item?.max_scale;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return 0;
+      // API標準コード: 10=1, 20=2, 30=3, ...。通常の震度値も許容。
+      if (n >= 10) return n;
+      return n * 10;
+    }
+
+    function homeEarthquakeTimestamp(item) {
+      const eq = item?.earthquake || item || {};
+      const value = eq.time || item?.time || item?.issue?.time;
+      const timestamp = value ? new Date(value).getTime() : 0;
+      return Number.isFinite(timestamp) ? timestamp : 0;
+    }
+
+    function homeEarthquakeTime(value) {
+      if (!value) return "発生時刻不明";
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return d.toLocaleString("ja-JP", {year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+    }
+
+    function homeEarthquakeTsunami(value) {
+      const v = String(value || "").toLowerCase();
+      if (["none","no","なし","津波の心配なし"].includes(v)) return "津波の心配なし（発表情報）";
+      if (["unknown","checking","調査中"].includes(v)) return "津波情報：確認中・調査中";
+      if (["noneffective","non-effective","若干の海面変動"].includes(v)) return "津波予報：若干の海面変動の可能性";
+      if (v.includes("warning") || v.includes("watch") || v.includes("警報") || v.includes("注意報")) return "津波に関する発表あり。気象庁の最新情報を確認してください。";
+      return value ? "津波情報：" + value : "津波情報は発表データを確認できません。気象庁で最新情報を確認してください。";
+    }
+
+    function renderHomeEarthquake(item) {
+      const eq = item?.earthquake || item || {};
+      const hypo = eq.hypocenter || item?.hypocenter || {};
+      const place = hypo.name || eq.name || "震源地情報なし";
+      const scale = eq.maxScale ?? item?.maxScale ?? item?.max_scale;
+      document.getElementById("homeEarthquakePlace").textContent = place;
+      document.getElementById("homeEarthquakeTime").textContent = "発生：" + homeEarthquakeTime(eq.time || item?.time || item?.issue?.time);
+      document.getElementById("homeEarthquakeScale").textContent = homeEarthquakeScale(scale);
+      const magnitude = hypo.magnitude ?? eq.magnitude ?? item?.magnitude;
+      document.getElementById("homeEarthquakeMagnitude").textContent = magnitude == null || magnitude === "不明" ? "不明" : "M" + magnitude;
+      const depth = hypo.depth ?? eq.depth ?? item?.depth;
+      document.getElementById("homeEarthquakeDepth").textContent = depth == null ? "不明" : (String(depth).includes("km") || String(depth).includes("浅") ? depth : depth + "km");
+      document.getElementById("homeEarthquakeTsunami").textContent = homeEarthquakeTsunami(eq.domesticTsunami || item?.domesticTsunami || eq.tsunami);
+    }
+
+    async function loadHomeEarthquake(force = false) {
+      if (homeEarthquakeBusy) return;
+      const status = document.getElementById("homeEarthquakeStatus");
+      const button = document.getElementById("homeEarthquakeRefresh");
+      homeEarthquakeBusy = true;
+      if (button) button.disabled = true;
+      if (status) status.textContent = "地震情報を取得しています…";
+      try {
+        const url = "https://api.p2pquake.net/v2/history?codes=551&limit=10";
+        const response = await fetch(url, {cache:"no-store"});
+        if (!response.ok) throw new Error("地震情報サービスに接続できませんでした。");
+        const rows = await response.json();
+        const list = Array.isArray(rows) ? rows : [];
+        // 地震情報(コード551)から最大震度3以上だけを抽出し、発生時刻が新しい順に選択。
+        const item = list
+          .filter(x => (Number(x.code) === 551 || x.earthquake || x.hypocenter) && homeEarthquakeScaleRank(x) >= 30)
+          .sort((a, b) => homeEarthquakeTimestamp(b) - homeEarthquakeTimestamp(a))[0];
+        if (!item) {
+          document.getElementById("homeEarthquakePlace").textContent = "現在、最大震度3以上の地震情報はありません";
+          document.getElementById("homeEarthquakeTime").textContent = "表示対象は最大震度3以上の最新の地震です";
+          document.getElementById("homeEarthquakeScale").textContent = "--";
+          document.getElementById("homeEarthquakeMagnitude").textContent = "--";
+          document.getElementById("homeEarthquakeDepth").textContent = "--";
+          document.getElementById("homeEarthquakeTsunami").textContent = "津波の有無は気象庁の最新発表を確認してください。";
+        } else {
+          renderHomeEarthquake(item);
+        }
+        if (status) status.textContent = "最終取得：" + new Date().toLocaleTimeString("ja-JP", {hour:"2-digit",minute:"2-digit"}) + "（約5分ごとに自動更新）";
+      } catch (error) {
+        console.warn("地震情報取得エラー:", error);
+        if (status) status.textContent = (error.message || "地震情報を取得できませんでした。") + " 気象庁の情報も確認してください。";
+        document.getElementById("homeEarthquakePlace").textContent = "地震情報を取得できません";
+      } finally {
+        homeEarthquakeBusy = false;
+        if (button) button.disabled = false;
+      }
+    }
+
+    function setupHomeEarthquake() {
+      document.getElementById("homeEarthquakeRefresh")?.addEventListener("click", () => loadHomeEarthquake(true));
+      loadHomeEarthquake();
+      if (homeEarthquakeTimer) clearInterval(homeEarthquakeTimer);
+      homeEarthquakeTimer = setInterval(() => {
+        if (document.visibilityState === "visible") loadHomeEarthquake();
+      }, 5 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") loadHomeEarthquake();
+      });
+    }
+
     async function loadHomeDashboard(username) {
       setupDashboardEditor();
       setupHomeWeather();
+      setupHomeEarthquake();
       await Promise.allSettled([
         loadDashboardProfile(username),
         loadDashboardOnlineFriends(username),
