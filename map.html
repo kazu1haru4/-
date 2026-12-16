@@ -88,12 +88,12 @@
   <main class="page">
     <header class="header"><h1>🗺️ フレンドマップ</h1><a class="home-link" href="home.html">⌂ ホーム</a></header>
     <section class="panel" aria-label="位置共有設定">
-      <div class="share-head"><strong>📍 自分の位置共有</strong><span id="shareDeviceLabel" class="friend-meta">この端末</span></div>
+      <div class="share-head"><strong>📡 フレンドへの位置共有</strong><span id="shareDeviceLabel" class="friend-meta">この端末</span></div>
       <div class="share-controls">
         <select id="shareDuration" aria-label="位置共有の時間"><option value="15">15分間</option><option value="30" selected>30分間</option><option value="60">1時間</option><option value="0">常に（停止するまで）</option></select>
         <button id="shareToggle" type="button">位置共有を開始</button>
       </div>
-      <div id="shareStatus" class="status" role="status" aria-live="polite">位置共有は停止中です。地図に自分の位置を表示するだけなら、共有は開始されません。</div>
+      <div id="shareStatus" class="status" role="status" aria-live="polite">位置共有は停止中です。現在地の取得とフレンドへの位置共有は別々の機能です。現在地を取得するだけでは、位置情報は送信されません。</div>
       <div class="share-controls" style="margin-top:8px"><button id="compassButton" type="button" style="width:100%;background:#eaf3ff;color:#4566a8">🧭 コンパスを接続</button></div>
       <div id="compassStatus" class="status" aria-live="polite">自分の向き：未接続</div>
     </section>
@@ -101,11 +101,11 @@
       <div class="map-title"><strong>🌏 みんなの位置</strong><span id="friendCount" class="friend-meta">0人</span></div>
       <div id="friendMap" role="application" aria-label="自分と相互位置共有中のフレンドの地図"></div>
       <div class="map-actions">
-        <button id="myLocationButton" type="button">📍 自分の位置</button>
+        <button id="myLocationButton" type="button">📍 現在地を取得</button>
         <button id="refreshButton" type="button">🔄 更新</button>
         <button id="fullscreenButton" type="button">⛶ 全画面</button>
       </div>
-      <p class="help">自分の現在地は「自分の位置」を押したときに端末内で取得します。共有を開始しない限り、地図用の位置はフレンドに送信されません。フレンドはお互いが位置共有を許可している場合だけ表示されます。</p>
+      <p class="help">「現在地を取得」は、この端末のGPSで現在地を地図に表示するだけの機能です。フレンドには送信されず、位置共有の開始・停止にも影響しません。「フレンドへの位置共有」を開始した場合だけ位置情報が送信されます。フレンドはお互いが位置共有を許可している場合だけ表示されます。</p>
     </section>
     <section class="panel">
       <div class="feature-tabs" role="tablist" aria-label="地図の機能">
