@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#6f6cff">
+  <title>フレンドマップ | フレンドチャット</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="ban-check.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    :root{--theme:#8f7cff;--theme-light:#f0edff;--theme-text:#5e50c9}
+    body{margin:0;min-height:100vh;padding:14px 14px calc(88px + env(safe-area-inset-bottom));font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:linear-gradient(135deg,#f7f4ff,#eef7ff);color:#333}
+    .page{width:100%;max-width:900px;margin:0 auto}
+    .header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
+    .header h1{margin:0;color:var(--theme-text);font-size:23px}
+    .home-link{padding:10px 13px;border-radius:13px;background:#fff;color:var(--theme-text);text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 3px 12px #46308012}
+    .panel{background:#fff;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 7px 22px rgba(50,35,90,.07)}
+    .share-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+    .share-head strong{color:var(--theme-text);font-size:15px}
+    .share-controls{display:flex;gap:8px}
+    select,button{font:inherit}
+    select{min-width:0;flex:1;border:1px solid #e4def5;border-radius:12px;padding:11px;background:#fff;color:#443d5a}
+    button{border:0;border-radius:12px;padding:11px 13px;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    #shareToggle{background:var(--theme);color:#fff;min-width:132px}
+    #shareToggle.stop{background:#6e687e}
+    .status{font-size:12px;color:#756d87;line-height:1.55;margin-top:9px;min-height:18px}
+    .map-panel{padding:10px}
+    .map-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 4px 10px}
+    .map-title strong{color:var(--theme-text);font-size:16px}
+    #friendMap{height:min(64vh,620px);min-height:360px;width:100%;border-radius:15px;background:#e9eef5;z-index:1}
+    #friendMap.pseudo-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;height:100vh!important;min-height:0!important;border-radius:0!important;z-index:100010!important}
+    .map-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
+    .map-actions button{padding:11px 5px;background:var(--theme-light);color:var(--theme-text);font-size:12px}
+    .help{font-size:11px;color:#89839a;line-height:1.55;margin:10px 4px 2px}
+    .friend-section h2{font-size:15px;color:var(--theme-text);margin:0 0 10px}
+    #friendList{display:flex;flex-direction:column;gap:8px}
+    .friend-row{display:flex;align-items:center;gap:10px;padding:9px;border-radius:13px;background:#faf9ff;min-width:0}
+    .avatar{width:46px;height:46px;flex:0 0 46px;border:3px solid #fff;border-radius:50%;overflow:hidden;background:#e9e4ff;box-shadow:0 1px 5px #0002;display:flex;align-items:center;justify-content:center;color:#6b58c7;font-size:20px}
+    .avatar img{width:100%;height:100%;object-fit:cover}
+    .friend-info{flex:1;min-width:0}
+    .friend-name{font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .friend-meta{font-size:11px;color:#89839a;margin-top:3px}
+    .empty{padding:18px 8px;text-align:center;color:#999;font-size:13px;line-height:1.6;background:#faf9ff;border-radius:13px}
+    .map-marker{display:flex;align-items:center;justify-content:center;width:46px;height:46px;overflow:hidden;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 10px #0004;background:#7158cf}
+    .map-marker.friend{background:#23885f}.map-marker.me{background:#7158cf}
+    .map-marker img{display:block;width:100%;height:100%;object-fit:cover}
+    .map-marker span{font-size:23px;color:#fff}
+    .leaflet-popup-content{line-height:1.55}
+    #fc-bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:99999;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);border-top:1px solid rgba(133,111,198,.22);box-shadow:0 -5px 20px rgba(55,35,105,.09);backdrop-filter:blur(14px);font-family:inherit}
+    #fc-bottom-nav a{min-width:0;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:12px;color:#77718a;text-decoration:none;font-size:10px;font-weight:600;line-height:1.15}
+    #fc-bottom-nav a .fc-nav-icon{font-size:20px;line-height:1}#fc-bottom-nav a.fc-active{color:var(--theme-text);background:var(--theme-light)}
+    @media(min-width:700px){body{padding-left:22px;padding-right:22px}#fc-bottom-nav{left:50%;right:auto;width:min(100%,620px);transform:translateX(-50%);border-left:1px solid #ddd5ef;border-right:1px solid #ddd5ef;border-radius:16px 16px 0 0}#fc-bottom-nav a{font-size:11px}}
+    @media(max-width:380px){body{padding-left:9px;padding-right:9px}.header h1{font-size:20px}.map-actions button{font-size:11px;padding:10px 2px}#friendMap{min-height:330px}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header"><h1>🗺️ フレンドマップ</h1><a class="home-link" href="home.html">⌂ ホーム</a></header>
+    <section class="panel" aria-label="位置共有設定">
+      <div class="share-head"><strong>📍 自分の位置共有</strong><span id="shareDeviceLabel" class="friend-meta">この端末</span></div>
+      <div class="share-controls">
+        <select id="shareDuration" aria-label="位置共有の時間"><option value="15">15分間</option><option value="30" selected>30分間</option><option value="60">1時間</option><option value="0">常に（停止するまで）</option></select>
+        <button id="shareToggle" type="button">位置共有を開始</button>
+      </div>
+      <div id="shareStatus" class="status" role="status" aria-live="polite">位置共有は停止中です。地図に自分の位置を表示するだけなら、共有は開始されません。</div>
+      <div class="share-controls" style="margin-top:8px"><button id="compassButton" type="button" style="width:100%;background:#eaf3ff;color:#4566a8">🧭 コンパスを接続</button></div>
+      <div id="compassStatus" class="status" aria-live="polite">自分の向き：未接続</div>
+    </section>
+    <section class="panel map-panel">
+      <div class="map-title"><strong>🌏 みんなの位置</strong><span id="friendCount" class="friend-meta">0人</span></div>
+      <div id="friendMap" role="application" aria-label="自分と相互位置共有中のフレンドの地図"></div>
+      <div class="map-actions">
+        <button id="myLocationButton" type="button">📍 自分の位置</button>
+        <button id="refreshButton" type="button">🔄 更新</button>
+        <button id="fullscreenButton" type="button">⛶ 全画面</button>
+      </div>
+      <p class="help">自分の現在地は「自分の位置」を押したときに端末内で取得します。共有を開始しない限り、地図用の位置はフレンドに送信されません。フレンドはお互いが位置共有を許可している場合だけ表示されます。</p>
+    </section>
+    <section class="panel friend-section"><h2>👥 位置共有中のフレンド</h2><div id="friendList"><div class="empty">相互に位置共有中のフレンドがここに表示されます。</div></div></section>
+  </main>
+  <nav id="fc-bottom-nav" aria-label="メインナビゲーション">
+    <a href="home.html"><span class="fc-nav-icon">⌂</span><span>ホーム</span></a>
+    <a href="chats.html"><span class="fc-nav-icon">💬</span><span>チャット</span></a>
+    <a href="groups.html"><span class="fc-nav-icon">👥</span><span>グループ</span></a>
+    <a href="friends.html"><span class="fc-nav-icon">♡</span><span>フレンド</span></a>
+    <a href="notifications.html"><span class="fc-nav-icon">🔔</span><span>通知</span></a>
+    <a href="other.html"><span class="fc-nav-icon">☷</span><span>その他</span></a>
+  </nav>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    'use strict';
+    const SUPABASE_URL='https://yxonmqdyekwenyzekjwj.supabase.co';
+    const SUPABASE_KEY='sb_publishable_IuQ6r_4vbGC9PP7cWJ9YRQ_Ai7tAfTJ';
+    const supabaseClient=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+    const DEVICE_STORAGE_KEY='friendchat_radar_device_id_v1';
+    let currentUsername='',deviceId='',map=null,myMarker=null,myPosition=null,myAvatar=null;
+    let friendMarkers=new Map(),friendRows=[],friendNames=new Map(),friendAvatars=new Map(),lastPositions=new Map(),movingUntil=new Map();
+    let watchId=null,pollTimer=null,expiryTimer=null,shareExpiry=null,sharePermanent=false,shareOwned=false,busy=false,loading=false;
+    let myHeading=null,compassActive=false,lastHeadingSend=0;
+    const $=id=>document.getElementById(id);
+    function setStatus(message){$('shareStatus').textContent=message}
+    function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+    function distance(a,b){const rad=x=>x*Math.PI/180,R=6371000,dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),x=Math.sin(dLat/2)**2+Math.cos(rad(a.latitude))*Math.cos(rad(b.latitude))*Math.sin(dLon/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+    function formatDistance(m){return m<1000?Math.round(m)+'m':(m/1000).toFixed(m<10000?2:1)+'km'}
+    function validCoords(lat,lon){return Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180}
+    function getDeviceLabel(){const ua=navigator.userAgent||'';if(/iPad/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1))return 'iPad';if(/iPhone|iPod/i.test(ua))return 'iPhone';if(/Android/i.test(ua))return 'Android端末';return 'PC・ブラウザ'}
+    function isSharing(){return shareOwned&&(sharePermanent||(!!shareExpiry&&shareExpiry.getTime()>Date.now()))}
+    function makeIcon(kind,url){const inner=url?'<img src="'+escapeHtml(url)+'" alt="">':'<span>👤</span>';return L.divIcon({className:'',html:'<div class="map-marker '+kind+'">'+inner+'</div>',iconSize:[46,46],iconAnchor:[23,23],popupAnchor:[0,-22]})}
+    function initMap(){if(map)return true;if(!window.L){$('friendMap').textContent='地図を読み込めませんでした。通信環境を確認してください。';return false}map=L.map('friendMap',{zoomControl:true}).setView([36.2,138.2],5);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);return true}
+    function renderMap(){if(!initMap())return;
+      if(myPosition){const ll=[myPosition.latitude,myPosition.longitude];if(!myMarker)myMarker=L.marker(ll,{icon:makeIcon('me',myAvatar),zIndexOffset:1000}).addTo(map);else{myMarker.setLatLng(ll);if(myMarker._avatar!==myAvatar)myMarker.setIcon(makeIcon('me',myAvatar))}myMarker._avatar=myAvatar;myMarker.bindPopup('<strong>📍 自分の現在地</strong>')}
+      const active=new Set();friendRows.forEach(row=>{const lat=Number(row.latitude),lon=Number(row.longitude);if(!validCoords(lat,lon))return;const id=String(row.user_id);active.add(id);const name=friendNames.get(id)||id,avatar=friendAvatars.get(id)||null,updated=new Date(row.updated_at),time=Number.isNaN(updated.getTime())?'不明':updated.toLocaleString('ja-JP');const prev=lastPositions.get(id);if(prev&&distance({latitude:prev.lat,longitude:prev.lon},{latitude:lat,longitude:lon})>=15)movingUntil.set(id,Date.now()+30000);lastPositions.set(id,{lat,lon});const moving=(movingUntil.get(id)||0)>Date.now();const popup='<strong>'+escapeHtml(name)+'</strong><br>'+(moving?'🟢 移動を検知':'位置情報を確認中')+'<br>最終更新：'+escapeHtml(time);let marker=friendMarkers.get(id);if(!marker){marker=L.marker([lat,lon],{icon:makeIcon('friend',avatar)}).addTo(map);friendMarkers.set(id,marker)}else{marker.setLatLng([lat,lon]);if(marker._avatar!==avatar)marker.setIcon(makeIcon('friend',avatar))}marker._avatar=avatar;marker.bindPopup(popup)});
+      for(const [id,marker] of friendMarkers){if(!active.has(id)){map.removeLayer(marker);friendMarkers.delete(id);lastPositions.delete(id);movingUntil.delete(id)}}
+    }
+    function renderFriendList(){const list=$('friendList');list.innerHTML='';if(!friendRows.length){list.innerHTML='<div class="empty">現在、相互に位置共有中のフレンドはいません。<br>自分とフレンドの両方が共有を開始すると表示されます。</div>';return}friendRows.forEach(row=>{const id=String(row.user_id),avatar=friendAvatars.get(id),name=friendNames.get(id)||id,updated=new Date(row.updated_at),age=Math.max(0,Date.now()-updated.getTime()),stale=age>=120000;const card=document.createElement('div');card.className='friend-row';const image=document.createElement('div');image.className='avatar';if(avatar){const img=document.createElement('img');img.src=avatar;img.alt='プロフィール画像';img.onerror=()=>{image.textContent='👤'};image.appendChild(img)}else image.textContent='👤';const info=document.createElement('div');info.className='friend-info';const title=document.createElement('div');title.className='friend-name';title.textContent=name;const meta=document.createElement('div');meta.className='friend-meta';meta.textContent=stale?'⚠️ 最終更新 '+updated.toLocaleTimeString('ja-JP')+'（更新が古い可能性）':'● 最終更新 '+updated.toLocaleTimeString('ja-JP');info.append(title,meta);card.append(image,info);list.appendChild(card)})}
+    async function loadFriends(){if(loading||!currentUsername)return;loading=true;try{const {data:rows,error}=await supabaseClient.rpc('get_mutual_friend_locations');if(error)throw error;friendRows=(rows||[]).filter(r=>r&&r.user_id&&r.updated_at).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));$('friendCount').textContent=friendRows.length+'人';const ids=[...new Set([...friendRows.map(r=>String(r.user_id)),currentUsername])];let profiles=[];if(ids.length){const {data,error:profileError}=await supabaseClient.from('profiles').select('user_id,name,avatar_url').in('user_id',ids);if(profileError)console.warn('プロフィール取得:',profileError);if(!profileError)profiles=data||[]}
+      friendNames=new Map((profiles||[]).map(p=>[String(p.user_id),p.name||p.user_id]));friendAvatars=new Map((profiles||[]).filter(p=>p.avatar_url).map(p=>[String(p.user_id),p.avatar_url]));myAvatar=friendAvatars.get(currentUsername)||null;renderMap();renderFriendList();
+    }catch(error){console.error('フレンド位置取得:',error);$('friendList').innerHTML='<div class="empty">位置情報を読み込めませんでした。<br>'+escapeHtml(error.message||error)+'</div>'}finally{loading=false}}
+    function positionError(error){console.warn('GPS:',error);const message=error.code===1?'位置情報の許可が必要です。ブラウザの設定を確認してください。':error.code===2?'現在地を取得できません。電波やGPSを確認してください。':'位置情報の取得がタイムアウトしました。';setStatus(message)}
+    function getOwnLocation(){if(!navigator.geolocation){setStatus('このブラウザは位置情報に対応していません。');return}setStatus('地図用に現在地を取得しています…');navigator.geolocation.getCurrentPosition(pos=>{myPosition={latitude:pos.coords.latitude,longitude:pos.coords.longitude};renderMap();map.setView([myPosition.latitude,myPosition.longitude],16);setStatus(isSharing()?'位置共有中です。':'地図に自分の位置を表示しました（共有送信はしていません）。')},positionError,{enableHighAccuracy:true,maximumAge:15000,timeout:20000})}
+    async function sendPosition(position){const c=position.coords;myPosition={latitude:c.latitude,longitude:c.longitude};renderMap();const {error}=await supabaseClient.rpc('update_my_friend_location',{p_latitude:c.latitude,p_longitude:c.longitude,p_heading:myHeading,p_device_id:deviceId});if(error){console.warn('位置送信:',error);if(/共有元ではありません|この端末は位置共有を操作できません/.test(error.message||'')){shareOwned=false;stopWatch();setStatus('別の端末に位置共有が切り替わりました。')}else setStatus('位置情報を送信できませんでした：'+error.message)}}
+    function stopWatch(){if(watchId!==null&&navigator.geolocation){navigator.geolocation.clearWatch(watchId);watchId=null}}
+    function startWatch(){if(!navigator.geolocation){setStatus('このブラウザは位置情報に対応していません。');return}stopWatch();watchId=navigator.geolocation.watchPosition(sendPosition,positionError,{enableHighAccuracy:true,maximumAge:10000,timeout:20000})}
+    async function registerDevice(){const {error}=await supabaseClient.rpc('register_device_session',{p_device_id:deviceId,p_device_label:getDeviceLabel()});if(error)throw error}
+    async function refreshShareState(){try{await registerDevice();const {error:claimError}=await supabaseClient.rpc('claim_friend_location_device',{p_device_id:deviceId,p_device_label:getDeviceLabel(),p_confirm_switch:false});if(claimError)throw claimError}catch(error){console.warn('端末確認:',error);shareOwned=false;stopWatch();return}const {data:deviceRows,error:deviceError}=await supabaseClient.rpc('get_friend_location_device_status',{p_device_id:deviceId});if(deviceError){console.warn(deviceError);shareOwned=false;stopWatch();return}const device=deviceRows?.[0];shareOwned=device?.is_active_device===true;const {data,error}=await supabaseClient.rpc('get_my_friend_location_share');if(error){console.warn(error);return}const share=data?.[0];if(!shareOwned){sharePermanent=false;shareExpiry=null;stopWatch();clearInterval(expiryTimer);$('shareToggle').textContent='この端末に切り替える';$('shareToggle').classList.remove('stop');$('shareDuration').disabled=false;setStatus(share?.enabled?'別の端末（'+(device?.active_device_label||'登録済み端末')+'）で位置共有中です。切り替える場合はボタンを押してください。':'位置共有を開始できます。共有元端末を確認します。');return}if(share?.enabled&&(share.expires_at===null||new Date(share.expires_at).getTime()>Date.now())){sharePermanent=share.expires_at===null;shareExpiry=sharePermanent?null:new Date(share.expires_at);$('shareToggle').textContent='共有を停止';$('shareToggle').classList.add('stop');$('shareDuration').disabled=true;setStatus(sharePermanent?'位置共有中・終了予定：常に（停止するまで）':'位置共有中・終了予定：'+shareExpiry.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}));startWatch();if(!sharePermanent)startExpiryTimer();else clearInterval(expiryTimer)}else{sharePermanent=false;shareExpiry=null;stopWatch();$('shareToggle').textContent='位置共有を開始';$('shareToggle').classList.remove('stop');$('shareDuration').disabled=false;setStatus('位置共有は停止中です。')}}
+    function startExpiryTimer(){clearInterval(expiryTimer);expiryTimer=setInterval(async()=>{if(!sharePermanent&&shareExpiry&&Date.now()>=shareExpiry.getTime()){stopWatch();clearInterval(expiryTimer);shareExpiry=null;sharePermanent=false;await supabaseClient.rpc('set_friend_location_sharing',{p_enabled:false,p_duration_minutes:30,p_device_id:deviceId});await refreshShareState();await loadFriends()}},5000)}
+    async function toggleSharing(){if(busy)return;busy=true;const button=$('shareToggle');button.disabled=true;try{if(isSharing()){stopWatch();clearInterval(expiryTimer);const {error}=await supabaseClient.rpc('set_friend_location_sharing',{p_enabled:false,p_duration_minutes:30,p_device_id:deviceId});if(error)throw error;shareExpiry=null;sharePermanent=false;setStatus('位置共有を停止しました。');await refreshShareState();await loadFriends()}else{if(!navigator.geolocation)throw new Error('このブラウザは位置情報に対応していません。');if(!window.isSecureContext)throw new Error('位置情報を使うにはHTTPS接続が必要です。');await registerDevice();const {data:claimData,error:claimError}=await supabaseClient.rpc('claim_friend_location_device',{p_device_id:deviceId,p_device_label:getDeviceLabel(),p_confirm_switch:false});if(claimError)throw claimError;let claim=claimData?.[0];if(!claim?.activated){const approved=confirm('現在は「'+(claim?.current_device_label||'別の端末')+'」が位置共有元です。\nこの端末に切り替えますか？\n\nキャンセルすると現在の端末の共有は維持されます。');if(!approved){setStatus('端末の切り替えをキャンセルしました。現在の共有は維持されています。');await refreshShareState();return}const {data,error}=await supabaseClient.rpc('claim_friend_location_device',{p_device_id:deviceId,p_device_label:getDeviceLabel(),p_confirm_switch:true});if(error)throw error;claim=data?.[0];if(!claim?.activated)throw new Error('端末を切り替えられませんでした。')}shareOwned=true;const minutes=Number($('shareDuration').value||30);const {data,error}=await supabaseClient.rpc('set_friend_location_sharing',{p_enabled:true,p_duration_minutes:minutes,p_device_id:deviceId});if(error)throw error;sharePermanent=minutes===0;shareExpiry=sharePermanent?null:(data?new Date(data):new Date(Date.now()+minutes*60000));await refreshShareState();setStatus(sharePermanent?'位置共有中・終了予定：常に（停止するまで）':'位置共有中です。GPSの取得を開始しました。');startWatch()}}catch(error){console.error('共有切替:',error);setStatus('設定できませんでした：'+(error.message||String(error)))}finally{button.disabled=false;busy=false}}
+    function setFullscreen(enabled){const el=$('friendMap');if(enabled){if(el.requestFullscreen)el.requestFullscreen().catch(()=>el.classList.toggle('pseudo-fullscreen'));else el.classList.toggle('pseudo-fullscreen');$('fullscreenButton').textContent='全画面を閉じる'}else{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});el.classList.remove('pseudo-fullscreen');$('fullscreenButton').textContent='⛶ 全画面'}setTimeout(()=>map?.invalidateSize(true),180)}
+    function headingHandler(event){let heading=null;if(typeof event.webkitCompassHeading==='number'&&Number.isFinite(event.webkitCompassHeading))heading=event.webkitCompassHeading;else if(event.absolute===true&&typeof event.alpha==='number'&&Number.isFinite(event.alpha))heading=(360-event.alpha+360)%360;if(heading===null)return;myHeading=(heading+360)%360;$('compassStatus').textContent='🧭 自分の向き：'+Math.round(myHeading)+'°';if(isSharing()&&myPosition&&Date.now()-lastHeadingSend>1000){lastHeadingSend=Date.now();supabaseClient.rpc('update_my_friend_location',{p_latitude:myPosition.latitude,p_longitude:myPosition.longitude,p_heading:myHeading,p_device_id:deviceId}).then(({error})=>{if(error)console.warn('方位送信:',error)})}}
+    async function requestCompass(){const Orientation=window.DeviceOrientationEvent;if(!Orientation){$('compassStatus').textContent='このブラウザはコンパスに対応していません。';return}try{if(typeof Orientation.requestPermission==='function'){const permission=await Orientation.requestPermission();if(permission!=='granted'){$('compassStatus').textContent='コンパスが許可されていません。';return}}window.removeEventListener('deviceorientation',headingHandler,true);window.addEventListener('deviceorientation',headingHandler,true);compassActive=true;$('compassStatus').textContent='コンパス接続中。端末を動かすと向きを取得します。'}catch(error){console.warn('コンパス:',error);$('compassStatus').textContent='コンパスを接続できませんでした。'}}
+    async function init(){try{const {data,error}=await supabaseClient.auth.getUser();if(error||!data.user){location.href='index.html';return}currentUsername=data.user.user_metadata?.username||'';if(!currentUsername){location.href='index.html';return}try{deviceId=localStorage.getItem(DEVICE_STORAGE_KEY)||'';if(!deviceId){deviceId=globalThis.crypto?.randomUUID?.()||('fc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));localStorage.setItem(DEVICE_STORAGE_KEY,deviceId)}}catch(error){deviceId='fc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}$('shareDeviceLabel').textContent=getDeviceLabel();initMap();await Promise.all([refreshShareState(),loadFriends()]);pollTimer=setInterval(loadFriends,2000)}catch(error){console.error('初期化:',error);setStatus('初期化に失敗しました：'+(error.message||error))}}
+    $('shareToggle').addEventListener('click',toggleSharing);
+    $('compassButton').addEventListener('click',requestCompass);
+    $('myLocationButton').addEventListener('click',getOwnLocation);
+    $('refreshButton').addEventListener('click',async()=>{await loadFriends();if(myPosition)renderMap();map?.invalidateSize(true)});
+    $('fullscreenButton').addEventListener('click',()=>{const el=$('friendMap');setFullscreen(!document.fullscreenElement&&!el.classList.contains('pseudo-fullscreen'))});
+    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){$('fullscreenButton').textContent='⛶ 全画面';map?.invalidateSize(true)}});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(isSharing())startWatch();refreshShareState();loadFriends()}});
+    window.addEventListener('beforeunload',()=>{stopWatch();clearInterval(pollTimer);clearInterval(expiryTimer);if(compassActive)window.removeEventListener('deviceorientation',headingHandler,true)});
+    init();
+  </script>
+</body>
+</html>
