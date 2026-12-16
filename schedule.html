@@ -351,6 +351,37 @@
     .delete-button { margin-top: 0; }
     .form-mode-note { display:none; color:#6b5acb; background:#f4f0ff; padding:9px 11px; border-radius:10px; font-size:12px; margin-bottom:10px; }
     .form-mode-note.show { display:block; }
+    .reminder-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #f8f7ff;
+      margin-top: 7px;
+    }
+    .reminder-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .reminder-option input {
+      width: 18px;
+      height: 18px;
+      min-width: 18px;
+      margin: 0;
+      padding: 0;
+      accent-color: #8f7cff;
+    }
+    .reminder-help {
+      color: #888;
+      font-size: 11px;
+      line-height: 1.6;
+      margin-top: 7px;
+    }
 
     @media (max-width: 380px) {
       .container {
@@ -495,6 +526,17 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
       placeholder="予定についてのメモ"
     ></textarea>
 
+    <label>🔔 リマインダー</label>
+    <div class="reminder-options" id="reminderOptions">
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="5"> 5分前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="10" checked> 10分前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="15"> 15分前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="30"> 30分前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="60"> 1時間前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="120"> 2時間前</label>
+      <label class="reminder-option"><input type="checkbox" name="reminderOffset" value="1440"> 前日</label>
+    </div>
+    <div class="reminder-help">複数選択OK。通知を受け取るには予定の時間も設定してね。</div>
 
     <label>誰に見せる？</label>
 
@@ -636,6 +678,16 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
   const memoInput =
     document.getElementById("memo");
 
+  const reminderOptions =
+    document.getElementById("reminderOptions");
+
+  function setReminderOffsets(offsets) {
+    const selected = new Set((offsets || []).map(Number));
+    reminderOptions.querySelectorAll('input[name="reminderOffset"]').forEach(input => {
+      input.checked = selected.has(Number(input.value));
+    });
+  }
+
   const calendarGrid = document.getElementById("calendarGrid");
   const calendarMonthLabel = document.getElementById("calendarMonth");
   const formModeNote = document.getElementById("formModeNote");
@@ -768,6 +820,7 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     timeInput.value = "";
     placeInput.value = "";
     memoInput.value = "";
+    setReminderOffsets([10]);
     visibility.value = "private";
     visibility.disabled = false;
     friendList.classList.remove("show");
@@ -1173,6 +1226,7 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     timeInput.value = schedule.time ? schedule.time.slice(0, 5) : "";
     placeInput.value = schedule.place || "";
     memoInput.value = schedule.memo || "";
+    setReminderOffsets(schedule.reminder_offsets || []);
     visibility.value = schedule.visibility || "private";
     visibility.disabled = true;
     friendList.classList.remove("show");
@@ -1234,6 +1288,10 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     const memo =
       memoInput.value.trim() || null;
 
+    const reminderOffsets = Array.from(
+      reminderOptions.querySelectorAll('input[name="reminderOffset"]:checked')
+    ).map(input => Number(input.value)).sort((a, b) => a - b);
+
 
     const selectedFriends =
       Array.from(
@@ -1278,6 +1336,13 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
     }
 
 
+    if (reminderOffsets.length > 0 && !time) {
+      alert("リマインダーを使うには、予定の時間も設定してください。");
+      timeInput.focus();
+      return;
+    }
+
+
     if (
       editingScheduleId === null &&
       visibility.value === "friend" &&
@@ -1314,7 +1379,8 @@ body { padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important; }
         date: date,
         time: time,
         place: place,
-        memo: memo
+        memo: memo,
+        reminder_offsets: reminderOffsets
       };
 
       if (editingScheduleId !== null) {
