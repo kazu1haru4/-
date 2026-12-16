@@ -421,11 +421,44 @@ async function createNotification(messageText="新しいメッセージがあり
 async function sendPushToUser(userId,title,message,url){
  if(!userId||userId===currentUsername)return;
  if(!(await fcIsNotificationEnabled(userId,"direct",currentUsername)))return;
- try{
-  await db.functions.invoke("send-push",{body:{username:userId,title:title,message:message,url:url||"./notifications.html"}});
- }catch(error){console.warn("プッシュ通知送信エラー:",error)}
-}
 
+ try{
+  const {data,error}=await db.functions.invoke("send-push",{
+   body:{
+    username:userId,
+    title:title,
+    message:message,
+    url:url||"./notifications.html"
+   }
+  });
+
+  if(error){
+   console.warn("プッシュ通知送信エラー:",error);
+   return;
+  }
+
+  const result={
+   ok:data?.ok,
+   sent:data?.sent,
+   removed:data?.removed,
+   errorCount:Array.isArray(data?.errors)?data.errors.length:0,
+   errorStatuses:Array.isArray(data?.errors)
+    ?data.errors
+     .filter(item=>item&&typeof item==="object"&&"statusCode" in item)
+     .map(item=>item.statusCode)
+    :[]
+  };
+
+  console.info("Friend Chat Push送信結果:",result);
+
+  if(data&&!data.ok){
+   console.warn("プッシュ通知の配信に失敗:",result);
+  }
+
+ }catch(error){
+  console.warn("プッシュ通知送信エラー:",error);
+ }
+}
 /* =========================
    入力中表示
    ※DBには入力内容を保存しない
