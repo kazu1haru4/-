@@ -1,0 +1,1307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="ban-check.js"></script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>チャット</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:linear-gradient(135deg,#fff3fb,#eef5ff);color:#333}
+.container{width:100%;max-width:600px;height:100dvh;margin:auto;display:flex;flex-direction:column;overflow:hidden}
+.header{position:relative;flex-shrink:0;background:#fff;padding:12px 18px;padding-top:max(12px,env(safe-area-inset-top));text-align:center;box-shadow:0 3px 10px rgba(0,0,0,.06);z-index:5}
+.header h1{margin:0;font-size:18px}
+.home-button{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;padding:9px 12px;background:#f5f5f5;color:#555;text-decoration:none;border-radius:12px;font-size:13px;font-weight:bold}
+.call-button{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;padding:9px 12px;background:#8f7cff;color:#fff;border:0;border-radius:12px;font-size:13px;font-weight:bold;box-shadow:0 3px 9px rgba(143,124,255,.25)}
+.call-button:disabled{opacity:.5}
+.profile-header{margin-top:8px;display:flex;justify-content:center;align-items:center;gap:9px}
+.header-avatar-frame,.message-avatar-frame{position:relative;border-radius:50%;padding:3px;flex-shrink:0;transition:.2s}
+.header-avatar-frame{width:48px;height:48px;background:#eee8ff}
+.message-avatar-frame{width:40px;height:40px;background:#eee8ff}
+.header-avatar,.message-avatar{width:100%;height:100%;border-radius:50%;background:#eee8ff;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid white}
+.header-avatar{font-size:20px}.message-avatar{font-size:18px}
+.header-avatar img,.message-avatar img{width:100%;height:100%;object-fit:cover;display:block;filter:none}
+.avatar-badge,.message-avatar-badge{position:absolute;border-radius:50%;background:#fff;display:none;align-items:center;justify-content:center;box-shadow:0 2px 7px rgba(0,0,0,.18),0 0 0 2px #fff;z-index:5}
+.avatar-badge{top:-7px;right:-7px;width:25px;height:25px;font-size:15px}
+.message-avatar-badge{top:-6px;right:-6px;width:22px;height:22px;font-size:13px}
+.avatar-badge.show,.message-avatar-badge.show{display:flex}
+.friend-status{margin-top:3px;font-size:12px;font-weight:bold}.online{color:#22a447}.offline{color:#999}
+.messages-wrapper{position:relative;flex:1;min-height:0;overflow:hidden}
+.messages{width:100%;height:100%;padding:18px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.empty{text-align:center;color:#999;margin-top:40px}
+.message{display:flex;align-items:flex-end;gap:7px;margin-bottom:12px}.message.mine{justify-content:flex-end}
+.message-content-box{display:flex;flex-direction:column;align-items:flex-end;max-width:75%}
+.bubble{max-width:100%;padding:10px 14px;border-radius:18px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.05);word-break:break-word}
+.mine .bubble{color:#000!important}
+.chat-image{display:block;max-width:220px;max-height:300px;border-radius:14px;margin-bottom:5px;object-fit:contain}.chat-image-lazy{overflow:hidden}
+.time{font-size:10px;color:#000;margin-top:4px;text-align:right}.mine .time{color:#000}
+.read-status{font-size:10px;color:#8f7cff;margin-top:3px;font-weight:bold}
+.deleted-message{color:#999!important;background:#f1f1f1!important;box-shadow:none!important;font-size:13px;font-style:italic}
+.delete-button{border:0;background:rgba(255,255,255,.9);color:#777;border-radius:10px;padding:5px 8px;margin-top:5px;font-size:11px}
+.message-actions{display:none;flex-wrap:wrap;gap:5px;margin-top:5px;justify-content:flex-end}
+.message-actions.show{display:flex}
+.message-action{border:0;background:rgba(255,255,255,.92);color:#666;border-radius:10px;padding:5px 8px;font-size:11px}
+.reaction-picker{display:none;flex-wrap:wrap;gap:4px;margin-top:5px;padding:5px;background:rgba(255,255,255,.96);border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.reaction-picker button{border:0;background:#f4f4f8;border-radius:9px;padding:5px 7px;font-size:16px}
+.reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.reaction-item{background:rgba(255,255,255,.75);border-radius:10px;padding:3px 7px;font-size:11px;color:#555}
+.reply-preview{margin-top:6px;padding:6px 9px;border-left:3px solid #8f7cff;background:rgba(143,124,255,.08);border-radius:7px;font-size:11px;color:#555}
+.reply-bar{display:none;position:absolute;left:12px;right:12px;bottom:calc(100% + 5px);background:#f7f5ff;border:1px solid #ddd7ff;border-radius:12px;padding:7px 10px;font-size:12px;color:#555;align-items:center;justify-content:space-between;z-index:20}
+.reply-bar.show{display:flex}
+.reply-cancel{border:0;background:#fff;border-radius:8px;padding:4px 7px;font-size:11px;color:#777}
+.latest-button{position:absolute;right:16px;bottom:16px;border:0;background:#8f7cff;color:#fff;padding:11px 16px;border-radius:999px;font-size:13px;font-weight:bold;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s;z-index:10}.latest-button.show{opacity:1;transform:none;pointer-events:auto}
+.input-area{position:relative;flex-shrink:0;background:#fff;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:8px;border-top:1px solid #eee;z-index:5}
+.input-area input{flex:1;min-width:0;padding:12px;border:1px solid #ddd;border-radius:18px;font-size:16px;outline:0}.input-area input:focus{border-color:#8f7cff}
+.image-button{width:46px;min-width:46px;border:0;border-radius:18px;background:#f1efff;font-size:21px}.send-button{border:0;border-radius:18px;padding:0 18px;background:#8f7cff;color:#fff;font-weight:bold}.plus-wrap{position:relative;flex-shrink:0}.plus-button{width:46px;min-width:46px;height:46px;border:0;border-radius:18px;background:#f1efff;color:#6f61d9;font-size:26px;font-weight:700}.media-menu{position:absolute;left:0;bottom:54px;display:none;min-width:190px;padding:8px;background:#fff;border:1px solid #eee;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.16);z-index:100}.media-menu.show{display:block}.media-menu button{display:block;width:100%;border:0;background:#fff;text-align:left;padding:11px 12px;border-radius:11px;font-size:14px;font-weight:700;color:#444}.media-menu button:active,.media-menu button:hover{background:#f5f3ff}.media-status{position:absolute;left:12px;right:12px;bottom:calc(100% + 5px);display:none;background:#fff3f3;border:1px solid #ffd0d0;color:#d44;border-radius:12px;padding:7px 10px;font-size:12px;font-weight:700;z-index:25}.media-status.show{display:block}.chat-video{display:block;width:min(260px,100%);max-height:300px;border-radius:14px;margin-bottom:5px;background:#111}.chat-audio{display:block;width:min(260px,100%);margin:4px 0}.media-box{max-width:260px}.media-duration{font-size:11px;color:#777;text-align:right;margin-top:2px}
+button:disabled{opacity:.5}#imageInput{display:none}
+
+/* 入力中表示 */
+.typing-indicator{position:absolute;left:16px;right:16px;bottom:calc(100% + 4px);min-height:22px;padding:5px 11px;background:rgba(255,255,255,.96);border:1px solid #e7e2ff;border-radius:12px;color:#777;font-size:12px;font-weight:700;box-shadow:0 3px 10px rgba(0,0,0,.06);opacity:0;transform:translateY(4px);pointer-events:none;transition:.18s;z-index:15}
+.typing-indicator.show{opacity:1;transform:none}
+
+/* フレーム */
+.frame-sakura{background:linear-gradient(135deg,#ff77b7,#ffb7d5,#ffd6e7,#ff77b7)!important;box-shadow:0 3px 9px rgba(255,119,183,.35)!important}
+.frame-star{background:linear-gradient(135deg,#f4bf3f,#ffe58a,#fff3b0,#e7a900)!important;box-shadow:0 3px 9px rgba(244,191,63,.35)!important}
+.frame-diamond{background:linear-gradient(135deg,#38bdf8,#a5f3fc,#fff,#38bdf8)!important;box-shadow:0 3px 9px rgba(56,189,248,.35)!important}
+.frame-heart{background:linear-gradient(135deg,#ff2d55,#ff6b9d,#ff9ec4,#ff2d55)!important;box-shadow:0 3px 9px rgba(255,45,85,.35)!important}
+.frame-rainbow{background:linear-gradient(135deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de)!important;box-shadow:0 0 8px rgba(255,120,200,.45),0 0 16px rgba(80,180,255,.35)!important}
+.frame-flame{background:linear-gradient(135deg,#ff2d00,#ff5e00,#ff9500,#ffd60a,#ff3b30)!important;box-shadow:0 3px 10px rgba(255,80,0,.35)!important}
+.frame-sea{background:linear-gradient(135deg,#007aff,#00c7be,#00e5ff,#0066ff,#0047ab)!important;box-shadow:0 3px 10px rgba(0,122,255,.35)!important}
+.frame-space{background:linear-gradient(135deg,#09001f,#24105c,#5b21b6,#111827,#020617)!important;box-shadow:0 3px 10px rgba(91,33,182,.4)!important}
+.frame-neon{background:linear-gradient(135deg,#00f5ff,#00ff87,#fff000,#ff00e5,#7a00ff,#00f5ff)!important;box-shadow:0 0 7px rgba(0,255,255,.7),0 0 14px rgba(255,0,230,.5)!important}
+.admin-frame{background:linear-gradient(135deg,#fff4a8,#ffd700,#fff7bd,#e8ad00,#fff4a8)!important;box-shadow:0 0 12px rgba(255,215,0,.55)!important}
+
+/* 名前装飾 */
+.name-decoration-sakura{color:#ff4f9a!important;text-shadow:0 0 5px #ffd0e5}
+.name-decoration-star{color:#d99d00!important;text-shadow:0 0 5px #ffe58a}
+.name-decoration-diamond{color:#159ed1!important;text-shadow:0 0 6px #a5f3fc}
+.name-decoration-heart{color:#ff3866!important;text-shadow:0 0 5px #ffb0c5}
+.name-decoration-rainbow{background:linear-gradient(90deg,#ff3b30,#ff9500,#34c759,#007aff,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-weight:800}
+.name-decoration-flame{color:#ff4b00!important;text-shadow:0 0 5px #ffb000}
+.name-decoration-sea{color:#007aff!important;text-shadow:0 0 5px #00e5ff}
+.name-decoration-space{color:#7b5cff!important;text-shadow:0 0 6px #c4b5fd}
+.name-decoration-neon{color:#00d9ff!important;text-shadow:0 0 5px #00ffff,0 0 10px #ff00e5}
+.name-decoration-admin{color:#d49b00!important;font-weight:900;text-shadow:0 0 5px #ffd700}
+.chat-name{font-size:12px;font-weight:800;margin-bottom:3px;align-self:flex-start}
+.mine .chat-name{align-self:flex-end}
+
+/* Friend Chat: header menu addition */
+.fc-menu-button{position:absolute!important;top:max(12px,env(safe-area-inset-top))!important;right:12px!important;width:42px!important;height:42px!important;padding:0!important;border:0!important;border-radius:12px!important;background:#8f7cff!important;color:#fff!important;font-size:28px!important;font-weight:800!important;line-height:42px!important;z-index:20!important}
+.fc-header-menu{position:absolute!important;top:60px!important;right:12px!important;width:190px!important;padding:6px!important;background:#fff!important;border:1px solid #ddd!important;border-radius:14px!important;box-shadow:0 8px 25px rgba(0,0,0,.2)!important;z-index:9999!important;display:none}
+.fc-header-menu.show{display:block!important}
+.fc-header-menu button{display:block!important;width:100%!important;padding:13px 12px!important;border:0!important;border-radius:10px!important;background:#fff!important;color:#222!important;text-align:left!important;font-size:15px!important}
+
+/* 通知設定 */
+.fc-notify-overlay{display:none;position:fixed;inset:0;z-index:100000;background:#0007;align-items:center;justify-content:center;padding:18px}
+.fc-notify-overlay.show{display:flex}
+.fc-notify-box{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:20px;box-shadow:0 10px 35px #0003;color:#333}
+.fc-notify-title{font-size:18px;font-weight:800;margin-bottom:8px}
+.fc-notify-desc{font-size:13px;color:#777;line-height:1.6;margin-bottom:16px}
+.fc-notify-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid #eee;font-size:14px;font-weight:700}
+.fc-notify-row input{width:22px;height:22px;accent-color:#8f7cff}
+.fc-notify-close{width:100%;margin-top:12px;padding:11px;border:0;border-radius:11px;background:#eee;color:#333;font-weight:700}
+
+.fc-search-overlay{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:70px 12px 20px;background:rgba(0,0,0,.45);z-index:10000}
+.fc-search-overlay.show{display:flex}
+.fc-search-modal{width:min(100%,460px);max-height:80vh;overflow:hidden;background:#fff;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.fc-search-head{display:flex;gap:8px;padding:12px;border-bottom:1px solid #eee}
+.fc-search-input{flex:1;min-width:0;padding:11px 12px;border:1px solid #ddd;border-radius:10px;font-size:16px}
+.fc-search-close{width:42px;border:0;border-radius:10px;background:#eee;font-size:18px}
+.fc-search-results{max-height:65vh;overflow:auto;padding:8px}
+.fc-search-empty{padding:28px 12px;text-align:center;color:#777;font-size:14px}
+.fc-search-result{display:block;width:100%;margin-bottom:7px;padding:11px 12px;border:0;border-radius:12px;background:#f7f7f8;text-align:left}
+.fc-search-result-name{font-weight:700;font-size:13px}
+.fc-search-result-text{margin-top:4px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-search-result-time{margin-top:4px;font-size:11px;color:#888}
+.fc-search-highlight{animation:fcSearchHighlight 1.5s ease}
+@keyframes fcSearchHighlight{0%,100%{box-shadow:none}35%{box-shadow:0 0 0 4px rgba(255,210,0,.8)}}
+
+/* ===== チャットフレーム（メッセージ装飾） ===== */
+.chat-frame-sakura{border:2px solid #ff8fbd!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(255,105,170,.28)!important;background:#fff!important}
+.chat-frame-star{border:2px solid #f4bf3f!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(244,191,63,.3)!important;background:#fff!important}
+.chat-frame-diamond{border:2px solid #4db9ee!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(77,185,238,.3)!important;background:#fff!important}
+.chat-frame-heart{border:2px solid #ff4f9a!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(255,79,154,.28)!important;background:#fff!important}
+.chat-frame-rainbow{border:2px solid #8b5cf6!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(139,92,246,.3)!important;background:#fff!important}
+.chat-frame-flame{border:2px solid #ff6b35!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(255,107,53,.3)!important;background:#fff!important}
+.chat-frame-sea{border:2px solid #29a9e8!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 12px rgba(41,169,232,.3)!important;background:#fff!important}
+.chat-frame-space{border:2px solid #7c5cff!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 14px rgba(124,92,255,.3)!important;background:#fff!important}
+.chat-frame-neon{border:2px solid #39d14a!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 14px rgba(57,255,20,.3)!important;background:#fff!important}.chat-frame-admin{border:2px solid #ffd700!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 16px rgba(255,215,0,.55)!important;background:#fff!important}
+.fc-bot-avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e9e4ff,#d7f3ff);font-size:22px;border:2px solid #fff;box-shadow:0 2px 8px #0002}.fc-bot-name{color:#6f61d9;font-weight:800}.fc-bot-bubble{background:#f0edff!important;border:1px solid #d9d0ff}
+</style>
+</head>
+<body>
+<main class="container">
+<header class="header">
+<a href="home.html" class="home-button">🏠 ホーム</a>
+<button id="callButton" class="fc-menu-button" type="button" aria-label="メニュー">⋯</button>
+<div id="fcHeaderMenu" class="fc-header-menu">
+<button id="fcMenuCall" type="button">📞 通話</button>
+<button id="fcMenuSearch" type="button">🔍 チャット検索</button>
+<button id="fcMenuNotify" type="button">🔔 この相手の通知設定</button>
+</div>
+<div class="profile-header">
+<div id="headerAvatarFrame" class="header-avatar-frame"><div id="headerAvatar" class="header-avatar">👤</div><div id="headerAvatarBadge" class="avatar-badge"></div></div>
+<div><h1 id="chatTitle">💬 チャット</h1><div id="friendStatus" class="friend-status offline">⚪ オフライン</div></div>
+</div>
+</header>
+<div class="messages-wrapper">
+<section class="messages" id="messages"><div class="empty">メッセージを読み込み中...</div></section>
+<button id="latestButton" class="latest-button" type="button">⬇️ 最新へ</button>
+</div>
+<form class="input-area" id="messageForm">
+<div id="typingIndicator" class="typing-indicator" aria-live="polite"></div>
+<div id="replyBar" class="reply-bar"><span id="replyBarText"></span><button id="replyCancel" class="reply-cancel" type="button">✕</button></div>
+<input id="messageInput" type="text" placeholder="メッセージを入力..." autocomplete="off">
+<div class="plus-wrap">
+<button class="plus-button" id="plusButton" type="button" aria-label="送信メニュー">＋</button>
+<div class="media-menu" id="mediaMenu">
+<button id="menuImageButton" type="button">🖼️ 写真を送る</button>
+<button id="menuVideoButton" type="button">🎥 動画を送る</button>
+<button id="menuVoiceButton" type="button">🎙️ ボイスメッセージ</button>
+</div>
+</div>
+<button class="send-button" id="sendButton" type="submit">送信</button>
+<div class="media-status" id="mediaStatus"></div>
+</form>
+<input id="imageInput" type="file" accept="image/*">
+<input id="videoInput" type="file" accept="video/*" style="display:none">
+
+<!-- ===== 通話着信通知：既存チャット機能とは独立 ===== -->
+<div id="incomingCallOverlay" style="
+ position:fixed;inset:0;z-index:99999;display:none;
+ align-items:center;justify-content:center;padding:20px;
+ background:rgba(20,20,30,.55);
+">
+  <div style="
+   width:100%;max-width:360px;background:#fff;border-radius:26px;
+   padding:28px 22px;text-align:center;
+   box-shadow:0 15px 50px rgba(0,0,0,.25);
+  ">
+    <div id="incomingCallAvatar" style="
+      width:82px;height:82px;margin:0 auto 15px;border-radius:50%;
+      overflow:hidden;background:#eee8ff;display:flex;
+      align-items:center;justify-content:center;font-size:34px;
+    ">👤</div>
+    <div id="incomingCallTitle" style="font-size:20px;font-weight:800">📞 着信</div>
+    <div style="color:#777;font-size:14px;margin-top:7px">音声通話がかかってきています</div>
+    <div style="display:flex;justify-content:center;gap:14px;margin-top:24px">
+      <button id="incomingCallAccept" type="button" style="
+        width:62px;height:62px;border:0;border-radius:50%;
+        background:#34c759;color:#fff;font-size:25px;
+      ">📞</button>
+      <button id="incomingCallReject" type="button" style="
+        width:62px;height:62px;border:0;border-radius:50%;
+        background:#ff3b30;color:#fff;font-size:25px;
+      ">📵</button>
+    </div>
+  </div>
+</div>
+</main>
+<div id="fcNotifyOverlay" class="fc-notify-overlay" aria-hidden="true"><div class="fc-notify-box" role="dialog" aria-modal="true" aria-labelledby="fcNotifyTitle"><div id="fcNotifyTitle" class="fc-notify-title">🔔 このチャットの通知設定</div><div class="fc-notify-desc" id="fcNotifyDesc">通知をOFFにすると、この相手からの通知が届かなくなります。</div><label class="fc-notify-row"><span>チャット通知</span><input id="fcNotifyToggle" type="checkbox" checked></label><button id="fcNotifyClose" class="fc-notify-close" type="button">閉じる</button></div></div>
+<script>
+const SUPABASE_URL="https://yxonmqdyekwenyzekjwj.supabase.co";
+const SUPABASE_KEY="sb_publishable_IuQ6r_4vbGC9PP7cWJ9YRQ_Ai7tAfTJ";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+const messagesElement=$("messages"),messageInput=$("messageInput"),messageForm=$("messageForm"),sendButton=$("sendButton"),plusButton=$("plusButton"),mediaMenu=$("mediaMenu"),menuImageButton=$("menuImageButton"),menuVideoButton=$("menuVideoButton"),menuVoiceButton=$("menuVoiceButton"),imageInput=$("imageInput"),videoInput=$("videoInput"),mediaStatus=$("mediaStatus"),chatTitle=$("chatTitle"),headerAvatar=$("headerAvatar"),headerAvatarFrame=$("headerAvatarFrame"),headerAvatarBadge=$("headerAvatarBadge"),latestButton=$("latestButton"),friendStatus=$("friendStatus"),typingIndicator=$("typingIndicator"),callButton=$("callButton");
+const friendId=new URLSearchParams(location.search).get("user")||"";
+const incomingCallOverlay=$("incomingCallOverlay");
+const incomingCallAvatar=$("incomingCallAvatar");
+const incomingCallTitle=$("incomingCallTitle");
+const incomingCallAccept=$("incomingCallAccept");
+const incomingCallReject=$("incomingCallReject");
+let incomingCallChannel=null;
+let incomingCallId="";
+
+const ADMIN_USERNAMES=new Set(["kazu1haru100","kazu1haru4sub"]);
+
+/* ===== Friend Chat BOT / 共通全画面管理 ===== */
+let fcBotConfig={enabled:true,blocked_words:[],commands:[],welcome_message:""};
+let fcBotScopeType="",fcBotTargetId="";
+let fcBotTargets={direct:[],group:[],board:[]};
+let fcBotActiveTab="",fcBotCanManage=false,fcBotHomeScope="",fcBotHomeTarget="",fcBotHomeCanManage=false;
+const fcBotClient=()=>typeof db!=="undefined"?db:supabaseClient;
+function fcBotFilterText(input){
+ let text=String(input??""); if(!fcBotConfig.enabled)return text;
+ for(const raw of (fcBotConfig.blocked_words||[])){const word=String(raw||"").trim();if(!word)continue;const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");try{text=text.replace(new RegExp(escaped,"giu"),"＊＊＊")}catch(e){}}
+ return text;
+}
+async function fcBotPostMessage(content){
+ const text=String(content||"").trim();if(!text||!fcBotConfig.enabled)return false;
+ const client=fcBotClient();
+ const args={p_scope_type:fcBotScopeType,p_target_id:String(fcBotTargetId),p_content:text,p_peer_id:typeof friendId!=="undefined"?String(friendId):null};
+ const {error}=await client.rpc("fc_post_bot_message",args);
+ if(error){console.error("BOT返信保存エラー:",error);return false;}
+ try{
+  if(fcBotScopeType==="direct"&&typeof loadMessages==="function")await loadMessages();
+  else if(fcBotScopeType==="group"&&typeof loadMessages==="function")await loadMessages();
+  else if(fcBotScopeType==="board"&&typeof loadMessages==="function")await loadMessages();
+ }catch(e){console.warn("BOT返信の再読み込み:",e)}
+ return true;
+}
+async function fcBotHandleCommand(input){
+ if(!fcBotConfig.enabled)return false;const value=String(input||"").trim();if(!value.startsWith("/"))return false;
+ if(value.toLowerCase()==="/help"){
+  const list=(fcBotConfig.commands||[]).map(c=>c.command+" : "+c.response).join("\\n");
+  await fcBotPostMessage("🤖 BOT コマンド一覧\\n/help : コマンド一覧を表示"+(list?"\\n"+list:"\\n登録済みコマンドはありません"));
+  return true;
+ }
+ const found=(fcBotConfig.commands||[]).find(c=>String(c.command||"").toLowerCase()===value.split(/\\s/)[0].toLowerCase());
+ if(found){await fcBotPostMessage(String(found.response||""));return true;}
+ return false;
+}
+function fcBotPairId(a,b){return [String(a||""),String(b||"")].sort((x,y)=>x.localeCompare(y)).join("__");}
+async function fcBotLoad(scope=fcBotScopeType,target=fcBotTargetId){
+ if(!scope||!target)return;const {data,error}=await fcBotClient().from("chat_bot_settings").select("enabled,blocked_words,commands,welcome_message").eq("scope_type",scope).eq("target_id",String(target)).maybeSingle();
+ if(error){console.warn("BOT設定読み込み:",error);return;}fcBotConfig=data?{enabled:data.enabled!==false,blocked_words:Array.isArray(data.blocked_words)?data.blocked_words:[],commands:Array.isArray(data.commands)?data.commands:[],welcome_message:data.welcome_message||""}:{enabled:true,blocked_words:[],commands:[],welcome_message:""};
+ if(scope===fcBotScopeType&&String(target)===String(fcBotTargetId)&&fcBotConfig.enabled&&fcBotConfig.welcome_message){const key="fcBotWelcome:"+scope+":"+target;try{if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,"1");setTimeout(()=>{void fcBotPostMessage(fcBotConfig.welcome_message)},500)}}catch(e){}}
+}
+async function fcBotSave(){
+ const {error}=await fcBotClient().rpc("fc_save_chat_bot_settings",{p_scope_type:fcBotScopeType,p_target_id:String(fcBotTargetId),p_enabled:fcBotConfig.enabled,p_blocked_words:fcBotConfig.blocked_words,p_commands:fcBotConfig.commands,p_welcome_message:fcBotConfig.welcome_message});
+ if(error){console.error("BOT設定保存:",error);alert("BOT設定を保存できませんでした。\\n"+(error.message||error));return false;}alert("🤖 BOT設定を保存しました！");return true;
+}
+function fcBotEnsureUI(){
+ if(document.getElementById("fcBotFullOverlay"))return;
+ const css=`#fcBotFullOverlay{position:fixed;inset:0;z-index:99999;background:#f5f3ff;display:none;flex-direction:column;color:#24213a;font-family:inherit}#fcBotFullOverlay.show{display:flex}.fcBotTop{display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;background:#fff;box-shadow:0 2px 12px #0001}.fcBotTop strong{font-size:18px;flex:1}.fcBotClose{border:0;border-radius:12px;padding:10px 13px;background:#eee;color:#333;font-weight:700}.fcBotBody{flex:1;min-height:0;overflow:auto;padding:14px}.fcBotPanel{background:#fff;border-radius:16px;padding:15px;box-shadow:0 3px 12px #0000000a}.fcBotField{display:block;margin:14px 0 6px;font-weight:700;font-size:13px}.fcBotInput,.fcBotTextarea{width:100%;border:1px solid #ddd8ef;border-radius:11px;padding:11px;font:inherit;font-size:15px;background:#fff;color:#222;min-height:90px;resize:vertical}.fcBotCommandRow{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1.4fr) auto;gap:6px;margin:8px 0}.fcBotCommandRow input{min-width:0;border:1px solid #ddd8ef;border-radius:9px;padding:9px;font:inherit}.fcBotDelete{border:0;border-radius:9px;background:#ffe9e9;color:#b33;padding:8px}.fcBotPrimary{width:100%;border:0;border-radius:12px;padding:14px;background:#7867e8;color:#fff;font-weight:800;font-size:15px;margin-top:15px}.fcBotAdd{border:1px solid #dcd6f5;border-radius:10px;padding:9px 12px;background:#f4f1ff;color:#594bc1;font-weight:700}.fcBotHint{font-size:12px;color:#777;line-height:1.6}.fcBotSwitch{display:flex;align-items:center;gap:10px;font-weight:700;margin:5px 0 12px}.fcBotSwitch input{width:20px;height:20px}#fcBotMenuButton{display:block}`;
+ const style=document.createElement("style");style.id="fcBotFullStyle";style.textContent=css;document.head.appendChild(style);
+ const root=document.createElement("section");root.id="fcBotFullOverlay";root.innerHTML=`<header class="fcBotTop"><strong id="fcBotOverlayTitle">🤖 BOT設定</strong><button class="fcBotClose" id="fcBotClose">閉じる</button></header><main class="fcBotBody"><div id="fcBotEditor" class="fcBotPanel"><p class="fcBotHint">設定を読み込み中...</p></div></main>`;document.body.appendChild(root);
+ root.querySelector("#fcBotClose").onclick=async()=>{root.classList.remove("show");if(fcBotHomeScope&&fcBotHomeTarget){fcBotScopeType=fcBotHomeScope;fcBotTargetId=fcBotHomeTarget;fcBotCanManage=fcBotHomeCanManage;await fcBotLoad(fcBotScopeType,fcBotTargetId);}};
+}
+function fcBotEsc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function fcBotLoadTargets(tab){
+ const dbx=fcBotClient(),me=String(typeof currentUsername!=="undefined"?currentUsername:(typeof username!=="undefined"?username:"")),isSiteAdmin=(typeof ADMIN_USERNAMES!=="undefined"&&ADMIN_USERNAMES.has(me));let list=[];
+ try{
+  if(tab==="direct"){
+   if(!isSiteAdmin)return [];
+   const {data}=await dbx.from("friends").select("user_id,friend_id").or(`user_id.eq.${me},friend_id.eq.${me}`).limit(500);
+   const ids=new Set();(data||[]).forEach(x=>{const other=String(x.user_id)===me?x.friend_id:x.user_id;if(other&&other!==me)ids.add(String(other));});
+   list=[...ids].sort().map(id=>({id:fcBotPairId(me,id),label:id,scope:"direct",canManage:true}));
+  }else if(tab==="group"){
+   const [{data:groups},{data:members},{data:assignments},{data:subAdmins}]=await Promise.all([dbx.from("groups").select("id,name,owner_id"),dbx.from("group_members").select("group_id,user_id,role"),dbx.from("sub_admin_group_assignments").select("slot,group_id"),dbx.from("sub_admins").select("slot,user_id")]);
+   const mySlots=new Set((subAdmins||[]).filter(x=>String(x.user_id)===me).map(x=>x.slot));
+   list=(groups||[]).filter(g=>isSiteAdmin||String(g.owner_id)===me||(members||[]).some(m=>Number(m.group_id)===Number(g.id)&&String(m.user_id)===me&&m.role==="admin")||(assignments||[]).some(a=>Number(a.group_id)===Number(g.id)&&mySlots.has(a.slot))).map(g=>({id:String(g.id),label:g.name||("グループ "+g.id),scope:"group",canManage:true}));
+  }else if(tab==="board"){
+   const [{data:boards},{data:members}]=await Promise.all([dbx.from("board_rooms").select("id,name,created_by"),dbx.from("board_room_members").select("board_id,user_id,role")]);
+   list=(boards||[]).filter(b=>isSiteAdmin||String(b.created_by)===me||(members||[]).some(m=>Number(m.board_id)===Number(b.id)&&String(m.user_id)===me&&m.role==="admin")).map(b=>({id:String(b.id),label:b.name||("掲示板 "+b.id),scope:"board",canManage:true}));
+  }
+ }catch(e){console.warn("BOT対象一覧:",e);}
+ const current={id:String(fcBotTargetId),label:tab==="direct"?(typeof friendId!=="undefined"?String(friendId):"現在の個別チャット"):tab==="group"?(typeof groupName!=="undefined"?String(groupName):"現在のグループ"): (typeof boardName!=="undefined"?String(boardName):"現在の掲示板"),scope:tab,canManage:fcBotCanManage};
+ if(fcBotScopeType===tab&&fcBotTargetId&&!list.some(x=>x.id===String(fcBotTargetId)))list.unshift(current);
+ return list;
+}
+async function fcBotRenderTab(tab){
+ fcBotEnsureUI();fcBotActiveTab=tab;document.querySelectorAll(".fcBotTab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+ const listEl=document.getElementById("fcBotTargetList"),editor=document.getElementById("fcBotEditor");listEl.innerHTML="読み込み中…";editor.innerHTML='<p class="fcBotHint">対象を選択してください。</p>';
+ fcBotTargets[tab]=await fcBotLoadTargets(tab);listEl.innerHTML="";
+ if(!fcBotTargets[tab].length){listEl.innerHTML='<p class="fcBotHint">管理できる対象がありません。個別チャットの設定はサイト管理者のみ、グループ・掲示板は各管理者が設定できます。</p>';return;}
+ fcBotTargets[tab].forEach(t=>{const b=document.createElement("button");b.className="fcBotTarget";b.textContent=t.label;b.onclick=()=>fcBotSelectTarget(t);listEl.appendChild(b);});
+ const current=fcBotTargets[tab].find(t=>t.id===String(fcBotTargetId))||fcBotTargets[tab][0];await fcBotSelectTarget(current);
+}
+async function fcBotSelectTarget(target){
+ if(!target)return;fcBotScopeType=target.scope;fcBotTargetId=String(target.id);fcBotCanManage=!!target.canManage;await fcBotLoad(fcBotScopeType,fcBotTargetId);
+ document.querySelectorAll(".fcBotTarget").forEach(b=>b.classList.toggle("active",b.textContent===target.label));fcBotRenderEditor(target);
+}
+function fcBotRenderEditor(target){
+ const el=document.getElementById("fcBotEditor");if(!el)return;if(!fcBotCanManage){el.innerHTML='<p class="fcBotHint">この対象のBOT設定を変更する権限がありません。</p>';return;}
+ const words=(fcBotConfig.blocked_words||[]).join("\n");el.innerHTML=`<h3 style="margin:0 0 10px">${fcBotEsc(target.label)} の設定</h3><label class="fcBotSwitch"><input type="checkbox" id="fcBotEnabled" ${fcBotConfig.enabled?"checked":""}> BOTを有効にする</label><label class="fcBotField" for="fcBotWords">禁止ワード（1行に1つ）</label><textarea class="fcBotTextarea" id="fcBotWords" placeholder="例：禁止ワード">${fcBotEsc(words)}</textarea><label class="fcBotField">カスタムコマンド</label><div id="fcBotCommands"></div><button type="button" class="fcBotAdd" id="fcBotAddCommand">＋ コマンドを追加</button><label class="fcBotField" for="fcBotWelcome">ウェルカムメッセージ</label><textarea class="fcBotTextarea" id="fcBotWelcome" maxlength="500" placeholder="チャットに入ったときに表示">${fcBotEsc(fcBotConfig.welcome_message||"")}</textarea><p class="fcBotHint">コマンドは /hello のように入力します。/help で一覧を表示できます。禁止ワードは送信・編集時に「＊＊＊」へ置き換えます。</p><button type="button" class="fcBotPrimary" id="fcBotSave">設定を保存</button>`;
+ const rows=el.querySelector("#fcBotCommands");function addRow(command="",response=""){const row=document.createElement("div");row.className="fcBotCommandRow";row.innerHTML=`<input class="fcBotCommandName" maxlength="25" placeholder="/hello" value="${fcBotEsc(command)}"><input class="fcBotCommandResponse" maxlength="300" placeholder="返答" value="${fcBotEsc(response)}"><button type="button" class="fcBotDelete">削除</button>`;row.querySelector(".fcBotDelete").onclick=()=>row.remove();rows.appendChild(row);}
+ (fcBotConfig.commands||[]).forEach(c=>addRow(c.command,c.response));el.querySelector("#fcBotAddCommand").onclick=()=>addRow();
+ el.querySelector("#fcBotSave").onclick=async()=>{const commands=[];let invalid=false;rows.querySelectorAll(".fcBotCommandRow").forEach(row=>{const command=row.querySelector(".fcBotCommandName").value.trim(),response=row.querySelector(".fcBotCommandResponse").value.trim();if(!command&&!response)return;if(!/^\/[a-z0-9_-]{1,24}$/i.test(command)||!response){invalid=true;return;}commands.push({command,response:response.slice(0,300)});});if(invalid){alert("コマンドは /hello の形式、返答は必須です。");return;}fcBotConfig={enabled:el.querySelector("#fcBotEnabled").checked,blocked_words:el.querySelector("#fcBotWords").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,100),commands:commands.slice(0,50),welcome_message:el.querySelector("#fcBotWelcome").value.slice(0,500)};await fcBotSave();};
+}
+async function fcBotOpenSettings(){
+ fcBotEnsureUI();fcBotScopeType="direct";fcBotTargetId=fcBotPairId(currentUsername,friendId);
+ const title=(typeof friendName!=="undefined"&&friendName)?String(friendName):String(friendId||"個別チャット");
+ document.getElementById("fcBotOverlayTitle").textContent="🤖 "+title+" との個別チャットBOT設定";
+ document.getElementById("fcBotFullOverlay").classList.add("show");document.getElementById("fcBotEditor").innerHTML='<p class="fcBotHint">設定を読み込み中...</p>';
+ await fcBotLoad("direct",String(fcBotTargetId));fcBotRenderEditor({label:title});
+}
+function fcBotAddMenuButton(menuId,canManage){fcBotCanManage=!!canManage;fcBotHomeScope=fcBotScopeType;fcBotHomeTarget=String(fcBotTargetId);fcBotHomeCanManage=!!canManage;const menu=document.getElementById(menuId);if(!menu||document.getElementById("fcBotMenuButton"))return;const button=document.createElement("button");button.id="fcBotMenuButton";button.type="button";button.textContent="🤖 BOT管理";button.style.display=canManage?"block":"none";button.addEventListener("click",()=>{menu.style.display="none";fcBotOpenSettings()});menu.appendChild(button);}
+
+
+const frameMap={sakura:"frame-sakura",star:"frame-star",diamond:"frame-diamond",heart:"frame-heart",rainbow:"frame-rainbow",flame:"frame-flame",sea:"frame-sea",space:"frame-space",neon:"frame-neon",admin:"admin-frame"};
+const chatFrameMap={chat_sakura:"chat-frame-sakura",chat_star:"chat-frame-star",chat_diamond:"chat-frame-diamond",chat_heart:"chat-frame-heart",chat_rainbow:"chat-frame-rainbow",chat_flame:"chat-frame-flame",chat_sea:"chat-frame-sea",chat_space:"chat-frame-space",chat_neon:"chat-frame-neon",chat_aurora:"chat-frame-aurora",chat_magma:"chat-frame-magma",chat_ice:"chat-frame-ice",chat_nature:"chat-frame-nature",chat_thunder:"chat-frame-thunder",chat_darkmoon:"chat-frame-darkmoon",chat_oct_halloween:"chat-frame-oct_halloween",admin_chat:"chat-frame-admin",sakura:"chat-frame-sakura",star:"chat-frame-star",diamond:"chat-frame-diamond",heart:"chat-frame-heart",rainbow:"chat-frame-rainbow",flame:"chat-frame-flame",sea:"chat-frame-sea",space:"chat-frame-space",neon:"chat-frame-neon",aurora:"chat-frame-aurora",magma:"chat-frame-magma",ice:"chat-frame-ice",nature:"chat-frame-nature",thunder:"chat-frame-thunder",darkmoon:"chat-frame-darkmoon"};
+function chatFrameClass(key){return chatFrameMap[String(key||"")]||""}
+const nameMap={nd_sakura:"name-decoration-sakura",nd_star:"name-decoration-star",nd_diamond:"name-decoration-diamond",nd_heart:"name-decoration-heart",nd_rainbow:"name-decoration-rainbow",nd_flame:"name-decoration-flame",nd_sea:"name-decoration-sea",nd_space:"name-decoration-space",nd_neon:"name-decoration-neon",name_sakura:"name-decoration-sakura",admin_name:"name-decoration-admin"};
+let currentUsername="",myAvatarUrl="",friendAvatarUrl="",myItem=null,friendItem=null,myNameItem=null,friendNameItem=null,myChatFrameItem=null,friendChatFrameItem=null,myChatFrameKey="",friendChatFrameKey="",myName="",friendName="",myNameClass="",friendNameClass="",realtimeChannel=null,presenceTimer=null,readMessageIds=new Set(),replyTarget=null;
+let typingTimer=null,typingHideTimer=null,typingChannel=null,typingChannelReady=false;
+const ONLINE_LIMIT=60000;
+
+function frameClass(key){return frameMap[String(key||"")]||""}
+function nameClass(key){return nameMap[String(key||"")]||""}
+async function loadItem(key){if(!key)return null;const {data,error}=await db.from("coin_items").select("item_key,icon,frame_color,name,item_type,style_data").eq("item_key",key).maybeSingle();if(error)console.error("アイテム取得:",error);return data||null}
+
+function applyStyleData(el,item){
+ if(!el||!item)return;
+ const style=(item.style_data&&typeof item.style_data==="object")?item.style_data:{};
+ for(const [prop,value] of Object.entries(style)){
+  if(value===null||value===undefined||value==="")continue;
+  const cssProp=String(prop).replace(/[A-Z]/g,m=>"-"+m.toLowerCase());
+  try{el.style.setProperty(cssProp,String(value),"important")}catch(e){console.warn("style_data適用失敗:",cssProp,e)}
+ }
+}
+
+function loadItemStyleClass(el,item,type){
+ if(!el||!item)return;
+ const key=String(item.item_key||"");
+ if(type==="chat_frame"){
+  const cls=chatFrameClass(key);
+  if(cls)el.classList.add(cls);
+ }else if(type==="frame"){
+  const cls=frameClass(key);
+  if(cls)el.classList.add(cls);
+ }else if(type==="name_decoration"){
+  const cls=nameClass(key);
+  if(cls)el.classList.add(cls);
+ }
+ applyStyleData(el,item);
+}
+function applyFrame(el,item){
+ el.className=el.className.split(" ").filter(x=>!x.startsWith("frame-")&&x!=="admin-frame").join(" ");
+ el.style.cssText=el.style.cssText;
+ el.style.background="";el.style.boxShadow="";el.style.borderColor="";
+ const cls=frameClass(item?.item_key);
+ if(cls)el.classList.add(cls);else if(item?.frame_color){el.style.background=item.frame_color;el.style.boxShadow="0 3px 9px rgba(0,0,0,.12)"}
+ applyStyleData(el,item);
+}
+function applyBadge(el,item){
+ el.classList.remove("show");el.textContent="";
+ if(item?.icon){el.textContent=item.icon;el.style.border="2px solid "+(item.frame_color||"#eee8ff");el.classList.add("show")}
+}
+function renderHeader(){
+ applyFrame(headerAvatarFrame,friendItem);applyBadge(headerAvatarBadge,friendItem);
+ headerAvatar.innerHTML="";
+ if(friendAvatarUrl){const img=document.createElement("img");img.src=friendAvatarUrl;img.alt="プロフィール画像";img.onerror=()=>{headerAvatar.textContent="👤"};headerAvatar.appendChild(img)}else headerAvatar.textContent="👤";
+ chatTitle.innerHTML="";
+ const icon=document.createElement("span");icon.textContent="💬 ";
+ const name=document.createElement("span");name.textContent=friendName||friendId;name.className=friendNameClass||"";
+ chatTitle.append(icon,name);
+}
+function createAvatar(url,fallback,item){
+ const frame=document.createElement("div");frame.className="message-avatar-frame";applyFrame(frame,item);
+ const av=document.createElement("div");av.className="message-avatar";
+ if(url){const img=document.createElement("img");img.src=url;img.alt="プロフィール画像";img.onerror=()=>{av.textContent=fallback};av.appendChild(img)}else av.textContent=fallback;
+ frame.appendChild(av);
+ if(item?.icon){const b=document.createElement("div");b.className="message-avatar-badge show";b.textContent=item.icon;b.style.border="2px solid "+(item.frame_color||"#eee8ff");frame.appendChild(b)}
+ return frame;
+}
+async function updateFriendStatus(){
+ if(!friendId)return;
+ const {data}=await db.from("user_presence").select("last_seen").eq("user_id",friendId).maybeSingle();
+ const online=data?.last_seen&&!Number.isNaN(new Date(data.last_seen).getTime())&&Date.now()-new Date(data.last_seen).getTime()<=ONLINE_LIMIT;
+ friendStatus.className="friend-status "+(online?"online":"offline");friendStatus.textContent=online?"🟢 オンライン":"⚪ オフライン";
+}
+async function updateMyPresence(){if(currentUsername)await db.from("user_presence").upsert({user_id:currentUsername,last_seen:new Date().toISOString()},{onConflict:"user_id"})}
+async function claimMessagesMission(){
+ if(!currentUsername)return;
+ const {error}=await db.from("daily_mission_claims").insert({
+  user_id:currentUsername,
+  claim_date:new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Tokyo"}),
+  mission_key:"messages_5",
+  reward:15
+ });
+ if(error&&error.code!=="23505")console.warn("message mission claim:",error);
+}
+async function createNotification(messageText="新しいメッセージがあります。"){
+ if(!currentUsername||!friendId)return;
+ if(!(await fcIsNotificationEnabled(friendId,"direct",currentUsername)))return;
+ const message=String(messageText||"新しいメッセージがあります。").trim()||"新しいメッセージがあります。";
+ const {error}=await db.from("notifications").insert({
+  user_id:friendId,
+  type:"chat",
+  title:"💬 "+currentUsername+"さんからメッセージ",
+  message:message,
+  link:"chat.html?user="+encodeURIComponent(currentUsername),
+  is_read:false
+ });
+ if(error)console.error("通知レコード作成エラー:",error);
+}
+function showPushDebug(message,details){
+ let panel=document.getElementById("fcPushDebugPanel");
+ if(!panel){
+  panel=document.createElement("div");
+  panel.id="fcPushDebugPanel";
+  panel.style.cssText="position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:100001;background:#242238;color:#fff;border:1px solid #8f7cff;border-radius:14px;padding:12px 42px 12px 13px;box-shadow:0 5px 22px #0005;font-size:13px;line-height:1.55;white-space:pre-wrap;word-break:break-word";
+  const close=document.createElement("button");
+  close.type="button";close.textContent="×";
+  close.setAttribute("aria-label","閉じる");
+  close.style.cssText="position:absolute;right:8px;top:6px;width:30px;height:30px;border:0;border-radius:8px;background:#ffffff22;color:#fff;font-size:22px";
+  close.onclick=()=>panel.remove();
+  panel.appendChild(close);
+  document.body.appendChild(panel);
+ }
+ let output=panel.querySelector("[data-push-debug-text]");
+ if(!output){output=document.createElement("div");output.dataset.pushDebugText="";panel.appendChild(output)}
+ output.textContent="🔔 プッシュ通知診断\n"+message+(details?"\n"+details:"");
+}
+
+async function sendPushToUser(userId,title,message,url){
+ if(!userId||userId===currentUsername)return;
+ try{
+  const enabled=await fcIsNotificationEnabled(userId,"direct",currentUsername);
+  if(!enabled){showPushDebug("送信スキップ：この相手の通知設定がOFFです。");return}
+  showPushDebug("送信リクエスト中…");
+  const {data,error}=await db.functions.invoke("send-push",{
+   body:{username:userId,title:title,message:message,url:url||"./notifications.html"}
+  });
+  if(error){
+   console.warn("プッシュ通知送信エラー:",error);
+   showPushDebug("APIエラー：Supabaseから正常な結果を受け取れませんでした。",error.message||String(error));
+   return;
+  }
+  const statuses=Array.isArray(data?.errors)
+   ?data.errors.filter(item=>item&&typeof item==="object"&&"statusCode" in item).map(item=>item.statusCode)
+   :[];
+  const details="ok: "+String(data?.ok)+" / sent: "+String(data?.sent)+" / removed: "+String(data?.removed)+" / errorCount: "+(Array.isArray(data?.errors)?data.errors.length:0)+" / status: "+(statuses.join(", ")||"なし");
+  console.info("Friend Chat Push送信結果:",details);
+  showPushDebug(data?.ok?"API処理完了（端末への表示は未確認）":"API処理失敗",details);
+ }catch(error){
+  console.warn("プッシュ通知送信エラー:",error);
+  showPushDebug("送信処理中にエラーが発生しました。",error?.message||String(error));
+ }
+}
+
+/* =========================
+   入力中表示
+   ※DBには入力内容を保存しない
+   Supabase Realtime Broadcastだけを使用
+========================= */
+function showTyping(username){
+ if(!username||username===currentUsername)return;
+ typingIndicator.textContent=username+" さんが入力中…";
+ typingIndicator.classList.add("show");
+ clearTimeout(typingHideTimer);
+ typingHideTimer=setTimeout(()=>{
+  typingIndicator.classList.remove("show");
+  typingIndicator.textContent="";
+ },1800);
+}
+function sendTypingState(isTyping){
+ if(!typingChannel||!typingChannelReady||!currentUsername||!friendId)return;
+ typingChannel.send({
+  type:"broadcast",
+  event:"typing",
+  payload:{
+   username:currentUsername,
+   isTyping:!!isTyping
+  }
+ }).catch(error=>console.warn("入力中通知:",error));
+}
+function handleTyping(){
+ if(messageInput.value.trim()){
+  sendTypingState(true);
+  clearTimeout(typingTimer);
+  typingTimer=setTimeout(()=>sendTypingState(false),1200);
+ }else{
+  clearTimeout(typingTimer);
+  sendTypingState(false);
+ }
+}
+
+function scrollToBottom(smooth=false){messagesElement.scrollTo({top:messagesElement.scrollHeight,behavior:smooth?"smooth":"auto"})}
+function updateLatestButton(){messagesElement.scrollHeight-messagesElement.scrollTop-messagesElement.clientHeight>150?latestButton.classList.add("show"):latestButton.classList.remove("show")}
+messagesElement.addEventListener("scroll",updateLatestButton,{passive:true});latestButton.onclick=()=>scrollToBottom(true);
+
+async function markMessagesAsRead(messages){
+ const unread=messages.filter(m=>m.sender_id===friendId&&m.receiver_id===currentUsername&&!m.is_deleted&&!readMessageIds.has(m.id));
+ if(!unread.length)return;
+ const {error}=await db.from("message_reads").upsert(unread.map(m=>({message_id:m.id,user_id:currentUsername})),{onConflict:"message_id,user_id"});
+ if(!error)unread.forEach(m=>readMessageIds.add(m.id));else console.error("既読保存:",error);
+}
+async function loadReadStatuses(messages){
+ readMessageIds=new Set();const mine=messages.filter(m=>m.sender_id===currentUsername&&m.receiver_id===friendId);if(!mine.length)return;
+ const {data,error}=await db.from("message_reads").select("message_id").eq("user_id",friendId).in("message_id",mine.map(m=>m.id));
+ if(!error)(data||[]).forEach(x=>readMessageIds.add(x.message_id));
+}
+async function prepareImageUrls(messages){
+ // メディアは必要になるまでSigned URLを取得しない。
+ // 特に動画はチャットを開いただけでStorage通信が発生しないようにする。
+ return new Map();
+}
+async function loadChatVideoInto(container,message){
+ return loadChatMediaInto(container,message,"video");
+}
+async function loadChatAudioInto(container,message){
+ return loadChatMediaInto(container,message,"audio");
+}
+async function loadChatMediaInto(container,message,kind){
+ if(!container||container.dataset.loading==="1"||container.dataset.loaded==="1")return;
+ container.dataset.loading="1";
+ const button=container.querySelector("button");
+ if(button){
+   button.disabled=true;
+   button.textContent=kind==="video"?"⏳ 動画を読み込み中…":"⏳ 音声を読み込み中…";
+ }
+ try{
+  const {data,error}=await db.storage.from("chat-images").createSignedUrl(mediaPath(message.image_url),3600);
+  if(error||!data?.signedUrl)throw error||new Error("メディアURLを取得できませんでした");
+  const wrap=document.createElement("div");wrap.className="media-box";
+  const media=document.createElement(kind);media.className=kind==="video"?"chat-video":"chat-audio";media.controls=true;
+  if(kind==="video")media.playsInline=true;
+  media.preload="none";media.src=data.signedUrl;
+  const label=document.createElement("div");label.className="media-duration";label.textContent="⏱️ 読み込み中...";
+  wrap.append(media,label);addMediaDurationLabel(media,label);
+  container.replaceWith(wrap);
+ }catch(e){
+  console.error("メディア読み込みエラー:",e);container.dataset.loading="";
+  if(button){
+    button.disabled=false;
+    button.textContent=kind==="video"?"🎥 タップして動画を読み込む":"🎙️ タップして音声を読み込む";
+  }
+ }
+}
+async function loadChatImageInto(container,message){
+ if(!container||container.dataset.loading==="1"||container.dataset.loaded==="1")return;
+ container.dataset.loading="1";
+ const button=container.querySelector("button");if(button){button.disabled=true;button.textContent="⏳ 読み込み中…"}
+ try{
+  const {data,error}=await db.storage.from("chat-images").createSignedUrl(mediaPath(message.image_url),3600);
+  if(error||!data?.signedUrl)throw error||new Error("画像URLを取得できませんでした");
+  const img=document.createElement("img");img.className="chat-image";img.src=data.signedUrl;img.alt="送信された画像";
+  img.onload=()=>{container.replaceWith(img)};
+  img.onerror=()=>{throw new Error("画像を読み込めませんでした")};
+  container.replaceChildren(img);
+  container.dataset.loaded="1";
+ }catch(e){
+  console.error("画像読み込みエラー:",e);container.dataset.loading="";
+  if(button){button.disabled=false;button.textContent="🖼️ タップして画像を読み込む"}
+  else container.textContent="🖼️ 画像を読み込めませんでした";
+ }
+}
+async function editMessage(id,currentContent){
+ if(!currentContent){alert("画像メッセージは編集できません。");return}
+ const value=prompt("メッセージを編集してください",currentContent);
+ if(value===null)return;
+ const text=value.trim();
+ if(!text)return;
+ const {error}=await db.from("messages").update({content:fcBotFilterText(text),is_edited:true}).eq("id",id).eq("sender_id",currentUsername);
+ if(error){alert("メッセージの編集に失敗しました。\n\n"+error.message);return}
+ await loadMessages();
+}
+async function toggleReaction(messageId,reaction){
+ const {data:old,error:findError}=await db.from("chat_reactions").select("id").eq("message_id",messageId).eq("user_id",currentUsername).eq("reaction",reaction).maybeSingle();
+ if(findError){alert("リアクションを確認できませんでした。\n\n"+findError.message);return}
+ let result;
+ if(old){
+  result=await db.from("chat_reactions").delete().eq("id",old.id).eq("user_id",currentUsername);
+ }else{
+  result=await db.from("chat_reactions").insert({message_id:messageId,user_id:currentUsername,reaction});
+ }
+ if(result.error){alert("リアクションに失敗しました。\n\n"+result.error.message);return}
+ await loadMessages();
+}
+function setReplyTarget(message){
+ replyTarget=message;
+ $("replyBarText").textContent="↩️ "+(message.content||"画像")+" に返信";
+ $("replyBar").classList.add("show");
+ messageInput.placeholder="返信を入力...";
+ messageInput.focus();
+}
+function clearReplyTarget(){
+ replyTarget=null;
+ $("replyBar").classList.remove("show");
+ $("replyBarText").textContent="";
+ messageInput.placeholder="メッセージを入力...";
+}
+
+// notification_preferences: scopeごと・相手/グループ/掲示板ごとに保存
+async function fcIsNotificationEnabled(targetUserId,scopeType,targetId){
+ try{const {data,error}=await db.rpc("is_notification_enabled",{target_user_id:targetUserId,target_scope_type:scopeType,target_id:String(targetId)});if(error)throw error;return data!==false;}catch(error){console.warn("通知設定の確認に失敗したため通知を許可します:",error);return true;}
+}
+let fcNotifyEnabled=true;
+async function fcLoadOwnNotificationPreference(){
+ try{const {data,error}=await db.from("notification_preferences").select("enabled").eq("user_id",currentUsername).eq("scope_type","direct").eq("target_id",String(friendId)).maybeSingle();if(error)throw error;fcNotifyEnabled=data?.enabled!==false;}catch(error){console.warn("通知設定の読み込みに失敗:",error);fcNotifyEnabled=true;}
+ const toggle=document.getElementById("fcNotifyToggle");if(toggle)toggle.checked=fcNotifyEnabled;
+}
+async function fcSaveOwnNotificationPreference(enabled){
+ fcNotifyEnabled=!!enabled;const toggle=document.getElementById("fcNotifyToggle");if(toggle)toggle.disabled=true;
+ try{const {error}=await db.from("notification_preferences").upsert({user_id:currentUsername,scope_type:"direct",target_id:String(friendId),enabled:fcNotifyEnabled,updated_at:new Date().toISOString()},{onConflict:"user_id,scope_type,target_id"});if(error)throw error;}catch(error){console.error("通知設定の保存に失敗:",error);alert("通知設定を保存できませんでした。\n"+(error.message||error));await fcLoadOwnNotificationPreference();}finally{if(toggle)toggle.disabled=false;}
+}
+function fcSetupNotificationSettings(){
+ const overlay=document.getElementById("fcNotifyOverlay"),toggle=document.getElementById("fcNotifyToggle"),close=document.getElementById("fcNotifyClose");if(!overlay||!toggle||!close)return;
+ const open=async()=>{document.getElementById("fcHeaderMenu")?.classList.remove("show");await fcLoadOwnNotificationPreference();overlay.classList.add("show");overlay.setAttribute("aria-hidden","false")};
+ document.getElementById("fcMenuNotify")?.addEventListener("click",open);toggle.addEventListener("change",()=>fcSaveOwnNotificationPreference(toggle.checked));
+ const shut=()=>{overlay.classList.remove("show");overlay.setAttribute("aria-hidden","true")};close.addEventListener("click",shut);overlay.addEventListener("click",e=>{if(e.target===overlay)shut()});
+}
+
+async function sendReply(content){
+ if(!replyTarget||!content||!currentUsername)return false;
+ const {error}=await db.from("chat_replies").insert({message_id:replyTarget.id,sender_id:currentUsername,content});
+ if(error){alert("返信を送信できませんでした。\n\n"+error.message);return false}
+ const target=replyTarget;
+ clearReplyTarget();
+ await loadMessages();
+ await sendPushToUser(target.sender_id,"↩️ "+currentUsername+"さんが返信",currentUsername+"さんがあなたのメッセージに返信しました","./chat.html?user="+encodeURIComponent(currentUsername));
+ return true;
+}
+async function loadChatExtras(messages){
+ const ids=messages.map(m=>m.id);
+ if(!ids.length)return {replies:[],reactions:[]};
+ const [r1,r2]=await Promise.all([
+  db.from("chat_replies").select("id,message_id,sender_id,content,created_at").in("message_id",ids).order("created_at",{ascending:true}),
+  db.from("chat_reactions").select("id,message_id,user_id,reaction").in("message_id",ids)
+ ]);
+ if(r1.error)console.warn("返信取得エラー:",r1.error);
+ if(r2.error)console.warn("リアクション取得エラー:",r2.error);
+ return {replies:r1.data||[],reactions:r2.data||[]};
+}
+async function deleteMessage(id){
+ if(!confirm("このメッセージを送信取り消ししますか？"))return;
+ const {error}=await db.from("messages").update({is_deleted:true}).eq("id",id).eq("sender_id",currentUsername);
+ if(error){alert("送信取り消しに失敗しました。\n\n"+error.message);return}
+ await loadMessages();scrollToBottom();
+}
+async function reportChatMessage(message){
+ if(!message?.sender_id||message.sender_id===currentUsername)return;
+ const reason=prompt("このメッセージを通報する理由を入力してください","暴言・不適切な内容");
+ if(reason===null||!reason.trim())return;
+ const {error}=await db.from("user_reports").insert({
+  reporter_id:currentUsername,
+  target_type:"chat_message",
+  target_id:String(message.id),
+  target_user:message.sender_id,
+  reason:reason.trim(),
+  message_id:String(message.id),
+  message_content:message.content||"",
+  message_image_url:message.image_url||""
+ });
+ if(error){
+  console.error("個別チャット通報エラー:",error);
+  alert("通報に失敗しました。\n\n"+error.message);
+  return;
+ }
+ alert("🚨 通報を送信しました。管理者が確認します。");
+}
+function createMessageElement(message,imageUrl,extras={replies:[],reactions:[]}){
+ const wrap=document.createElement("div");wrap.className="message";wrap.dataset.messageId=message.id;
+ const mine=message.sender_id===currentUsername;if(mine)wrap.classList.add("mine");
+ const item=mine?myItem:friendItem,avatarUrl=mine?myAvatarUrl:friendAvatarUrl,name=mine?myName:friendName,nc=mine?myNameClass:friendNameClass;
+ if(!mine){
+  if(message.is_bot){const botAvatar=document.createElement("div");botAvatar.className="fc-bot-avatar";botAvatar.textContent="🤖";wrap.appendChild(botAvatar)}
+  else wrap.appendChild(createAvatar(avatarUrl,"👤",item));
+ }
+ const box=document.createElement("div");box.className="message-content-box";
+ const nm=document.createElement("div");nm.className="chat-name "+(nc||"");nm.textContent=message.is_bot?"フレンドチャットBOT":(name||message.sender_id);if(!message.is_bot)loadItemStyleClass(nm,mine?myNameItem:friendNameItem,"name_decoration");else nm.classList.add("fc-bot-name");box.appendChild(nm);
+ const bubble=document.createElement("div");bubble.className="bubble";if(message.is_bot)bubble.classList.add("fc-bot-bubble");else{const chatItem=mine?myChatFrameItem:friendChatFrameItem;loadItemStyleClass(bubble,chatItem,"chat_frame");}
+ if(message.is_deleted){bubble.classList.add("deleted-message");bubble.textContent="このメッセージは取り消されました"}
+ else{
+  if(message.image_url){bubble.appendChild(makeMediaMessage(message,imageUrl||"",mediaKind(message.image_url)))}
+  if(message.content){const t=document.createElement("div");t.textContent=message.content;bubble.appendChild(t)}
+ }
+ const replyRows=extras.replies.filter(r=>String(r.message_id)===String(message.id));
+ replyRows.forEach(reply=>{
+  const div=document.createElement("div");div.className="reply-preview";
+  const sender=document.createElement("strong");sender.textContent=reply.sender_id;div.appendChild(sender);
+  div.appendChild(document.createTextNode("："+reply.content));bubble.appendChild(div);
+ });
+ const reactionRows=extras.reactions.filter(r=>String(r.message_id)===String(message.id));
+ if(reactionRows.length){
+  const counts={};reactionRows.forEach(r=>{counts[r.reaction]=(counts[r.reaction]||0)+1});
+  const reactions=document.createElement("div");reactions.className="reactions";
+  Object.entries(counts).forEach(([reaction,count])=>{
+   const item=document.createElement("span");item.className="reaction-item";item.textContent=reaction+" "+count;reactions.appendChild(item);
+  });
+  bubble.appendChild(reactions);
+ }
+ const time=document.createElement("div");
+time.className="time";
+time.textContent=new Date(message.created_at).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+if(message.is_edited){
+  const edited=document.createElement("span");
+  edited.textContent=" 編集済み";
+  edited.style.marginLeft="5px";
+  edited.style.fontSize="10px";
+  edited.style.color=message.sender_id===currentUsername?"#eee":"#999";
+  time.appendChild(edited);
+}
+bubble.appendChild(time);
+box.appendChild(bubble);
+ if(mine&&!message.is_deleted&&readMessageIds.has(message.id)){const r=document.createElement("div");r.className="read-status";r.textContent="既読";box.appendChild(r)}
+
+ if(!message.is_deleted){
+  const actions=document.createElement("div");actions.className="message-actions";
+
+  const reactionButton=document.createElement("button");
+  reactionButton.type="button";reactionButton.className="message-action";reactionButton.textContent="😀 リアクション";
+
+  const replyButton=document.createElement("button");
+  replyButton.type="button";replyButton.className="message-action";replyButton.textContent="↩️ 返信";
+
+  actions.append(reactionButton,replyButton);
+
+  if(!mine){
+   const reportButton=document.createElement("button");
+   reportButton.type="button";reportButton.className="message-action";reportButton.textContent="🚨 通報";
+   reportButton.onclick=e=>{e.preventDefault();e.stopPropagation();reportChatMessage(message)};
+   actions.appendChild(reportButton);
+  }
+
+  if(mine){
+   const editButton=document.createElement("button");
+   editButton.type="button";editButton.className="message-action";editButton.textContent="✏️ 編集";
+   editButton.onclick=e=>{e.preventDefault();e.stopPropagation();editMessage(message.id,message.content||"")};
+   actions.appendChild(editButton);
+
+   const deleteButton=document.createElement("button");
+   deleteButton.type="button";deleteButton.className="delete-button";deleteButton.textContent="🗑️ 送信取り消し";
+   deleteButton.onclick=e=>{e.preventDefault();e.stopPropagation();deleteMessage(message.id)};
+   actions.appendChild(deleteButton);
+  }
+
+  const picker=document.createElement("div");
+  picker.className="reaction-picker";
+
+  ["👍","❤️","😂","😮","😢","👏"].forEach(reaction=>{
+   const button=document.createElement("button");
+   button.type="button";button.textContent=reaction;
+   button.onclick=async e=>{
+    e.preventDefault();e.stopPropagation();
+    await toggleReaction(message.id,reaction);
+    picker.style.display="none";
+   };
+   picker.appendChild(button);
+  });
+
+  reactionButton.onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   if(!actions.classList.contains("show"))actions.classList.add("show");
+   picker.style.display=picker.style.display==="flex"?"none":"flex";
+  };
+
+  replyButton.onclick=e=>{
+   e.preventDefault();e.stopPropagation();
+   picker.style.display="none";
+   setReplyTarget(message);
+   actions.classList.remove("show");
+  };
+
+  wrap.addEventListener("click",e=>{
+   if(e.target.closest("button"))return;
+   document.querySelectorAll(".message-actions.show").forEach(menu=>{
+    if(menu!==actions)menu.classList.remove("show");
+   });
+   actions.classList.toggle("show");
+   if(!actions.classList.contains("show"))picker.style.display="none";
+  });
+
+  box.appendChild(actions);
+  box.appendChild(picker);
+ }
+ wrap.appendChild(box);
+ if(mine)wrap.appendChild(createAvatar(avatarUrl,"😊",item));
+ return wrap;
+}
+
+document.addEventListener("click",e=>{
+ if(e.target.closest(".message"))return;
+ document.querySelectorAll(".message-actions.show").forEach(menu=>menu.classList.remove("show"));
+ document.querySelectorAll(".reaction-picker").forEach(picker=>picker.style.display="none");
+});
+
+
+function mediaKind(path){
+ const v=String(path||"");
+ if(v.startsWith("video:"))return "video";
+ if(v.startsWith("audio:"))return "audio";
+ return "image";
+}
+function mediaPath(path){return String(path||"").replace(/^video:/,"").replace(/^audio:/,"");}
+function showMediaStatus(text){if(!mediaStatus)return;mediaStatus.textContent=text||"";mediaStatus.classList.toggle("show",!!text)}
+function closeMediaMenu(){mediaMenu?.classList.remove("show")}
+function formatMediaDuration(seconds){
+ const n=Number(seconds);
+ if(!Number.isFinite(n)||n<0)return "";
+ const total=Math.round(n);
+ const min=Math.floor(total/60);
+ const sec=total%60;
+ return min+":"+String(sec).padStart(2,"0");
+}
+function addMediaDurationLabel(media,label){
+ const update=()=>{
+   const d=formatMediaDuration(media.duration);
+   if(d)label.textContent="⏱️ "+d;
+ };
+ if(media.readyState>=1)update();
+ else media.addEventListener("loadedmetadata",update,{once:true});
+}
+function makeMediaMessage(message,url,kind){
+ const holder=document.createElement("div");
+ holder.className=kind==="video"?"chat-video-lazy":kind==="audio"?"chat-audio-lazy":"chat-image-lazy";
+ holder.dataset.loading="";
+ holder.style.cssText="display:flex;align-items:center;justify-content:center;min-width:220px;min-height:110px;max-width:320px;border-radius:14px;background:#f1efff;color:#6f61d9;margin-bottom:5px;padding:12px";
+ const button=document.createElement("button");
+ button.type="button";
+ button.textContent=kind==="video"?"🎥 タップして動画を読み込む":kind==="audio"?"🎙️ タップして音声を読み込む":"🖼️ タップして画像を読み込む";
+ button.style.cssText="border:0;background:#fff;border-radius:10px;padding:10px 12px;color:#6f61d9;font-weight:bold";
+ button.addEventListener("click",e=>{
+   e.stopPropagation();
+   if(kind==="video")loadChatVideoInto(holder,message);
+   else if(kind==="audio")loadChatAudioInto(holder,message);
+   else loadChatImageInto(holder,message);
+ });
+ holder.appendChild(button);
+ return holder;
+}
+async function compressVideoForUpload(file){
+ if(!file||!file.type.startsWith("video/"))return file;
+ // 小さな動画は無理に再エンコードせず、そのまま保存する。
+ if(file.size<=8*1024*1024)return file;
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)return file;
+ try{
+  const video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="metadata";
+  const url=URL.createObjectURL(file);video.src=url;
+  await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=reject});
+  const scale=Math.min(1,1280/video.videoWidth,720/video.videoHeight);
+  const width=Math.max(2,Math.round(video.videoWidth*scale/2)*2),height=Math.max(2,Math.round(video.videoHeight*scale/2)*2);
+  const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw new Error("canvas unavailable");
+  const stream=canvas.captureStream(30);
+  if(typeof video.captureStream==="function"){
+   const source=video.captureStream();
+   source.getAudioTracks().forEach(track=>stream.addTrack(track));
+  }
+  const mime=["video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type));
+  if(!mime)throw new Error("video encoder unavailable");
+  const chunks=[];const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2200000,audioBitsPerSecond:128000});
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=reject});
+  const draw=()=>{if(video.ended||video.paused&&video.currentTime>0)return;ctx.drawImage(video,0,0,width,height);requestAnimationFrame(draw)};
+  recorder.start(1000);
+  video.currentTime=0;
+  await video.play();draw();
+  await new Promise(resolve=>{video.onended=resolve});
+  recorder.stop();await stopped;
+  stream.getTracks().forEach(track=>track.stop());
+  if(typeof video.captureStream==="function")video.captureStream().getTracks().forEach(track=>track.stop());
+  URL.revokeObjectURL(url);
+  const blob=new Blob(chunks,{type:mime});
+  if(!blob.size||blob.size>=file.size)return file;
+  const ext=mime.includes("mp4")?"mp4":"webm";
+  return new File([blob],file.name.replace(/\.[^.]+$/,".")+ext,{type:mime,lastModified:Date.now()});
+ }catch(error){
+  console.warn("動画圧縮をスキップ:",error);
+  return file;
+ }
+}
+
+async function uploadMediaFile(file,kind){
+ if(!file||!currentUsername||!friendId)return;
+ const allowed=kind==="image"?file.type.startsWith("image/"):kind==="video"?file.type.startsWith("video/"):file.type.startsWith("audio/");
+ if(!allowed){alert(kind==="image"?"画像ファイルを選んでください。":kind==="video"?"動画ファイルを選んでください。":"音声ファイルを選んでください。");return}
+ closeMediaMenu();imageInput.value="";videoInput.value="";plusButton.disabled=true;sendButton.disabled=true;
+ showMediaStatus(kind==="image"?"🖼️ 画像を送信中…":kind==="video"?"🎥 動画を送信中…":"🎙️ 音声を送信中…");
+ try{
+  if(kind==="video"){
+   showMediaStatus("🎥 動画を軽量化しています…");
+   file=await compressVideoForUpload(file);
+   showMediaStatus("🎥 動画を送信中…");
+  }
+  const ext=(file.name.split(".").pop()||({image:"jpg",video:"mp4",audio:"webm"}[kind]||"bin")).replace(/[^a-zA-Z0-9]/g,"");
+  const path=currentUsername+"/"+Date.now()+"_"+Math.random().toString(36).slice(2)+"."+ext;
+  const up=await db.storage.from("chat-images").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});if(up.error)throw up.error;
+  const storedPath=(kind==="video"?"video:":kind==="audio"?"audio:":"")+path;
+  const {data,error}=await db.from("messages").insert({sender_id:currentUsername,receiver_id:friendId,content:"",image_url:storedPath,is_deleted:false,is_edited:false}).select().single();if(error)throw error;
+  // 送信直後も動画/画像はSigned URLを取得せず、タップ時に読み込む。
+  messagesElement.appendChild(createMessageElement(data,""));scrollToBottom();updateLatestButton();
+  const label=kind==="image"?"🖼️ 画像を送信しました":kind==="video"?"🎥 動画を送信しました":"🎙️ ボイスメッセージを送信しました";
+  await createNotification(label);await sendPushToUser(friendId,"💬 "+currentUsername+"さんからメッセージ",label,"./chat.html?user="+encodeURIComponent(currentUsername));
+ }catch(e){console.error(e);alert("送信に失敗しました。\n\n"+(e?.message||e))}
+ finally{plusButton.disabled=false;sendButton.disabled=false;showMediaStatus("")}
+}
+let mediaRecorder=null,mediaChunks=[],voiceStream=null,voiceRecording=false;
+async function toggleVoiceRecording(){
+ if(voiceRecording){mediaRecorder?.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert("この端末・ブラウザではボイスメッセージを録音できません。");return}
+ try{
+  mediaMenu.classList.add("show");
+  voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mime=["audio/mp4","audio/mp4;codecs=mp4a.40.2","audio/webm;codecs=opus","audio/webm"].find(x=>MediaRecorder.isTypeSupported(x))||"";
+  mediaRecorder=new MediaRecorder(voiceStream,mime?{mimeType:mime}:undefined);mediaChunks=[];voiceRecording=true;
+  menuVoiceButton.textContent="⏹️ 録音を停止";showMediaStatus("🔴 録音中…もう一度押すと送信します");
+  mediaRecorder.ondataavailable=e=>{if(e.data?.size)mediaChunks.push(e.data)};
+  mediaRecorder.onstop=async()=>{
+   voiceRecording=false;menuVoiceButton.textContent="🎙️ ボイスメッセージ";voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;
+   const type=mediaRecorder?.mimeType||"audio/webm",ext=type.includes("mp4")?"m4a":"webm",blob=new Blob(mediaChunks,{type});mediaRecorder=null;mediaChunks=[];
+   if(blob.size)await uploadMediaFile(new File([blob],"voice."+ext,{type}),"audio");
+  };
+  mediaRecorder.start();
+ }catch(e){console.error(e);voiceRecording=false;voiceStream?.getTracks().forEach(t=>t.stop());voiceStream=null;alert("マイクを使用できませんでした。\n\n"+(e?.message||e))}
+}
+
+async function loadMessages(){
+ if(!currentUsername||!friendId){messagesElement.innerHTML='<div class="empty">ユーザー情報を取得できませんでした</div>';return}
+ messagesElement.innerHTML='<div class="empty">メッセージを読み込み中...</div>';
+ const [a,b,c]=await Promise.all([
+  db.from("messages").select("id,sender_id,receiver_id,content,image_url,created_at,is_deleted,is_edited,is_bot").eq("sender_id",currentUsername).eq("receiver_id",friendId).order("created_at",{ascending:false}).limit(50),
+  db.from("messages").select("id,sender_id,receiver_id,content,image_url,created_at,is_deleted,is_edited,is_bot").eq("sender_id",friendId).eq("receiver_id",currentUsername).order("created_at",{ascending:false}).limit(50),
+  db.from("messages").select("id,sender_id,receiver_id,content,image_url,created_at,is_deleted,is_edited,is_bot").eq("sender_id","__friendchat_bot__").eq("receiver_id",currentUsername).eq("is_bot",true).order("created_at",{ascending:false}).limit(50)
+ ]);
+ if(a.error||b.error||c.error){console.error(a.error||b.error||c.error);messagesElement.innerHTML='<div class="empty">メッセージを読み込めませんでした</div>';return}
+ const messages=[...(a.data||[]),...(b.data||[]),...(c.data||[])].filter((m,i,arr)=>arr.findIndex(x=>String(x.id)===String(m.id))===i).sort((x,y)=>new Date(x.created_at)-new Date(y.created_at)).slice(-50);
+ await loadReadStatuses(messages);const urls=await prepareImageUrls(messages);const extras=await loadChatExtras(messages);await markMessagesAsRead(messages);messagesElement.innerHTML="";
+ if(!messages.length){messagesElement.innerHTML='<div class="empty">まだメッセージがありません</div>';updateLatestButton();return}
+ const f=document.createDocumentFragment();messages.forEach(m=>f.appendChild(createMessageElement(m,urls.get(m.id)||"",extras)));messagesElement.appendChild(f);scrollToBottom();updateLatestButton();
+}
+function startIncomingCallListener(){
+ if(!currentUsername)return;
+
+ const inboxName="friend-call-inbox-"+encodeURIComponent(currentUsername);
+ incomingCallChannel=db.channel(inboxName);
+
+ incomingCallChannel
+  .on("broadcast",{event:"incoming-call"},async payload=>{
+    const data=payload?.payload||{};
+
+    if(!data.from||data.from===currentUsername)return;
+    if(data.type!=="ring")return;
+    if(data.to&&data.to!==currentUsername)return;
+    if(!data.callId)return;
+
+    incomingCallId=data.callId;
+    incomingCallTitle.textContent="📞 "+data.from+"さんから着信";
+
+    /* 相手のプロフィールを取得して表示 */
+    try{
+      const {data:callerProfile}=await db
+        .from("profiles")
+        .select("user_id,name,avatar_url")
+        .eq("user_id",data.from)
+        .maybeSingle();
+
+      const callerName=callerProfile?.name||data.from;
+      incomingCallTitle.textContent="📞 "+callerName+"さんから着信";
+
+      incomingCallAvatar.innerHTML="";
+      if(callerProfile?.avatar_url){
+        const img=document.createElement("img");
+        img.src=callerProfile.avatar_url;
+        img.alt="プロフィール画像";
+        img.style.width="100%";
+        img.style.height="100%";
+        img.style.objectFit="cover";
+        img.onerror=()=>{incomingCallAvatar.textContent="👤"};
+        incomingCallAvatar.appendChild(img);
+      }else{
+        incomingCallAvatar.textContent="👤";
+      }
+    }catch(e){
+      console.warn("発信者プロフィール取得:",e);
+      incomingCallAvatar.textContent="👤";
+    }
+
+    /* 発信者IDを保持 */
+    incomingCallOverlay.dataset.caller=data.from;
+    incomingCallOverlay.style.display="flex";
+  })
+  .subscribe(st=>{
+    if(st!=="SUBSCRIBED"){
+      console.warn("通話着信チャンネル:",st);
+    }
+  });
+}
+
+async function closeIncomingCallChannel(){
+ if(incomingCallChannel){
+   await db.removeChannel(incomingCallChannel);
+   incomingCallChannel=null;
+ }
+}
+
+incomingCallAccept.onclick=async()=>{
+ if(!incomingCallId)return;
+
+ const caller=incomingCallOverlay.dataset.caller||"";
+ if(!caller)return;
+ const callParam=encodeURIComponent(incomingCallId);
+
+ incomingCallOverlay.style.display="none";
+ await closeIncomingCallChannel();
+
+ location.href=
+   "call.html?user="+encodeURIComponent(caller)+
+   "&incoming=1&call="+callParam;
+};
+
+incomingCallReject.onclick=async()=>{
+ if(!incomingCallId){
+   incomingCallOverlay.style.display="none";
+   return;
+ }
+
+ const caller=incomingCallOverlay.dataset.caller||"";
+ if(caller){
+   try{
+     const pair=[currentUsername,caller].sort().map(encodeURIComponent).join("-");
+     const rejectChannel=db.channel("friend-call-"+pair);
+     await new Promise(resolve=>{
+       rejectChannel.subscribe(st=>{
+         if(st==="SUBSCRIBED")resolve();
+       });
+     });
+     await rejectChannel.send({
+       type:"broadcast",
+       event:"call",
+       payload:{
+         type:"reject",
+         callId:incomingCallId,
+         from:currentUsername
+       }
+     });
+     await db.removeChannel(rejectChannel);
+   }catch(error){
+     console.warn("着信拒否通知:",error);
+   }
+ }
+
+ incomingCallOverlay.style.display="none";
+ incomingCallId="";
+delete incomingCallOverlay.dataset.caller;
+};
+
+function startRealtime(){
+ if(realtimeChannel)return;
+ realtimeChannel=db.channel("chat-"+currentUsername+"-"+friendId)
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},async p=>{
+  const m=p.new,isBot=!!m.is_bot&&m.sender_id==="__friendchat_bot__"&&m.receiver_id===currentUsername,isChat=(m.sender_id===currentUsername&&m.receiver_id===friendId)||(m.sender_id===friendId&&m.receiver_id===currentUsername)||isBot;if(!isChat||m.sender_id===currentUsername)return;
+  await markMessagesAsRead([m]);
+  // メディアのSigned URLはタップされるまで取得しない。
+  messagesElement.appendChild(createMessageElement(m,""));
+  scrollToBottom();updateLatestButton();
+ }).on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages"},async p=>{const m=p.new;if((m.sender_id===currentUsername&&m.receiver_id===friendId)||(m.sender_id===friendId&&m.receiver_id===currentUsername))await loadMessages()})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_reactions"},async p=>{
+  const r=p.new;
+  const {data:m}=await db.from("messages").select("id,sender_id,receiver_id").eq("id",r.message_id).maybeSingle();
+  if(m&&((m.sender_id===currentUsername&&m.receiver_id===friendId)||(m.sender_id===friendId&&m.receiver_id===currentUsername)))await loadMessages();
+ })
+ .on("postgres_changes",{event:"DELETE",schema:"public",table:"chat_reactions"},async p=>{await loadMessages()})
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"chat_replies"},async p=>{
+  const r=p.new;
+  const {data:m}=await db.from("messages").select("id,sender_id,receiver_id").eq("id",r.message_id).maybeSingle();
+  if(m&&((m.sender_id===currentUsername&&m.receiver_id===friendId)||(m.sender_id===friendId&&m.receiver_id===currentUsername)))await loadMessages();
+ })
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"message_reads"},async p=>{
+  const r=p.new;if(r.user_id!==friendId)return;
+  const {data:m}=await db.from("messages").select("id,sender_id,receiver_id").eq("id",r.message_id).maybeSingle();
+  if(m?.sender_id===currentUsername&&m?.receiver_id===friendId){readMessageIds.add(r.message_id);await loadMessages()}
+ })
+ .subscribe();
+
+ // 入力中通知専用チャンネル。相手側と同じ名前になるようユーザーIDを並べ替える。
+ const pair=[currentUsername,friendId].sort().map(encodeURIComponent).join("-");
+ typingChannel=db.channel("chat-typing-"+pair)
+  .on("broadcast",{event:"typing"},payload=>{
+   const data=payload?.payload||{};
+   if(!data.username||data.username===currentUsername)return;
+   if(data.isTyping)showTyping(data.username);
+   else{
+    clearTimeout(typingHideTimer);
+    typingIndicator.classList.remove("show");
+    typingIndicator.textContent="";
+   }
+  })
+  .subscribe(status=>{
+   typingChannelReady=status==="SUBSCRIBED";
+  });
+}
+
+messageInput.addEventListener("input",handleTyping);
+messageInput.addEventListener("blur",()=>{
+ clearTimeout(typingTimer);
+ sendTypingState(false);
+});
+
+messageForm.onsubmit=async e=>{
+ e.preventDefault();
+ clearTimeout(typingTimer);
+ sendTypingState(false);
+ let text=messageInput.value.trim();if(!text||!currentUsername||!friendId)return;const fcCommandText=text;text=fcBotFilterText(text);
+ if(replyTarget){sendButton.disabled=true;const ok=await sendReply(text);sendButton.disabled=false;if(ok)messageInput.value="";return}
+ sendButton.disabled=true;
+ const {data,error}=await db.from("messages").insert({sender_id:currentUsername,receiver_id:friendId,content:text,image_url:"",is_deleted:false,is_edited:false}).select().single();
+ sendButton.disabled=false;
+ if(error){alert("メッセージを送信できませんでした。\n\n"+error.message);return}
+ messageInput.value="";messagesElement.appendChild(createMessageElement(data,""));scrollToBottom();updateLatestButton();void claimMessagesMission();await createNotification(text);await sendPushToUser(friendId,"💬 "+currentUsername+"さんからメッセージ",currentUsername+"さん: "+text,"./chat.html?user="+encodeURIComponent(currentUsername));await fcBotHandleCommand(fcCommandText);
+};
+plusButton.onclick=e=>{e.preventDefault();e.stopPropagation();mediaMenu.classList.toggle("show")};
+menuImageButton.onclick=()=>imageInput.click();
+menuVideoButton.onclick=()=>videoInput.click();
+menuVoiceButton.onclick=e=>{e.preventDefault();e.stopPropagation();toggleVoiceRecording();};
+imageInput.onchange=async()=>{const file=imageInput.files?.[0];if(file)await uploadMediaFile(file,"image")};
+videoInput.onchange=async()=>{const file=videoInput.files?.[0];if(file)await uploadMediaFile(file,"video")};
+document.addEventListener("click",e=>{if(!e.target.closest(".plus-wrap"))closeMediaMenu()});
+$("replyCancel").onclick=e=>{e.preventDefault();clearReplyTarget()};
+
+/* ===== 通話：別ページ call.html を開くだけ ===== */
+callButton.onclick=(e)=>{
+ e.preventDefault();
+ e.stopPropagation();
+ document.getElementById("fcHeaderMenu").classList.toggle("show");
+};
+
+window.addEventListener("pagehide",()=>{
+ clearTimeout(typingTimer);
+ sendTypingState(false);
+ if(presenceTimer)clearInterval(presenceTimer);
+ if(realtimeChannel)db.removeChannel(realtimeChannel);
+ if(incomingCallChannel)db.removeChannel(incomingCallChannel);
+  if(mediaRecorder&&voiceRecording){try{mediaRecorder.stop()}catch(e){}}
+  if(voiceStream)voiceStream.getTracks().forEach(t=>t.stop());
+});
+async function start(){
+ if(!friendId){chatTitle.textContent="💬 相手が選ばれていません";messageForm.style.display="none";callButton.style.display="none";messagesElement.innerHTML='<div class="empty">フレンドから相手を選んでね</div>';return}
+ const {data,error}=await db.auth.getSession();if(error||!data.session){alert("ログインしてください。");location.href="index.html";return}
+ currentUsername=data.session.user.user_metadata?.username||"";if(!currentUsername){alert("ログイン中のユーザーIDを取得できませんでした。");return}
+ fcSetupNotificationSettings();
+  fcBotScopeType="direct";fcBotTargetId=fcBotPairId(currentUsername,friendId);fcBotAddMenuButton("fcHeaderMenu",ADMIN_USERNAMES.has(currentUsername));await fcBotLoad();
+ const [{data:fp,error:fe},{data:mp,error:me}]=await Promise.all([
+  db.from("profiles").select("user_id,name,avatar_url,equipped_item_key,equipped_name_decoration_key,equipped_chat_frame_key").eq("user_id",friendId).maybeSingle(),
+  db.from("profiles").select("user_id,name,avatar_url,equipped_item_key,equipped_name_decoration_key,equipped_chat_frame_key").eq("user_id",currentUsername).maybeSingle()
+ ]);
+ if(fe)console.error("相手プロフィール:",fe);if(me)console.error("自分プロフィール:",me);
+ friendAvatarUrl=fp?.avatar_url||"";myAvatarUrl=mp?.avatar_url||"";friendChatFrameKey=fp?.equipped_chat_frame_key||"";myChatFrameKey=mp?.equipped_chat_frame_key||"";friendName=fp?.name||friendId;myName=mp?.name||currentUsername;
+ let friendNameKey=fp?.equipped_name_decoration_key||"";let myNameKey=mp?.equipped_name_decoration_key||"";
+ if(ADMIN_USERNAMES.has(friendId)&&friendNameKey==="")friendNameKey="";if(ADMIN_USERNAMES.has(currentUsername)&&myNameKey==="")myNameKey="";
+ friendNameClass=nameClass(friendNameKey);myNameClass=nameClass(myNameKey);
+ const [fi,mi,fni,mni,fci,mci]=await Promise.all([
+  loadItem(fp?.equipped_item_key),
+  loadItem(mp?.equipped_item_key),
+  loadItem(friendNameKey),
+  loadItem(myNameKey),
+  loadItem(fp?.equipped_chat_frame_key),
+  loadItem(mp?.equipped_chat_frame_key)
+ ]);
+ friendItem=fi;myItem=mi;friendNameItem=fni;myNameItem=mni;friendChatFrameItem=fci;myChatFrameItem=mci;
+ renderHeader();await loadMessages();startRealtime();startIncomingCallListener();updateMyPresence();updateFriendStatus();presenceTimer=setInterval(()=>{updateMyPresence();updateFriendStatus()},30000);
+}
+start();
+</script>
+<div id="fcSearchOverlay" class="fc-search-overlay" aria-hidden="true">
+<div class="fc-search-modal" role="dialog" aria-modal="true">
+<div class="fc-search-head">
+<input id="fcSearchInput" class="fc-search-input" type="search" placeholder="メッセージを検索…" autocomplete="off">
+<button id="fcSearchClose" class="fc-search-close" type="button">✕</button>
+</div>
+<div id="fcSearchResults" class="fc-search-results"><div class="fc-search-empty">検索したい言葉を入力してください</div></div>
+</div>
+</div>
+
+<script>
+(function(){
+ const menu=document.getElementById("fcHeaderMenu");
+ const menuCall=document.getElementById("fcMenuCall");
+ const menuSearch=document.getElementById("fcMenuSearch");
+ const overlay=document.getElementById("fcSearchOverlay");
+ const input=document.getElementById("fcSearchInput");
+ const close=document.getElementById("fcSearchClose");
+ const results=document.getElementById("fcSearchResults");
+ const topButton=document.getElementById("callButton");
+
+ if(!menu||!menuCall||!menuSearch||!overlay||!input||!close||!results) return;
+
+ document.addEventListener("click",function(e){
+   if(!menu.contains(e.target) && e.target!==topButton) menu.classList.remove("show");
+ });
+
+ menuCall.onclick=function(){
+   menu.classList.remove("show");
+   if(!currentUsername||!friendId){
+     alert("通話相手の情報を取得できません。");
+     return;
+   }
+   location.href="call.html?user="+encodeURIComponent(friendId);
+ };
+
+ function closeSearch(){
+   overlay.classList.remove("show");
+   overlay.setAttribute("aria-hidden","true");
+ }
+
+ menuSearch.onclick=function(){
+   menu.classList.remove("show");
+   overlay.classList.add("show");
+   overlay.setAttribute("aria-hidden","false");
+   input.value="";
+   results.innerHTML='<div class="fc-search-empty">検索したい言葉を入力してください</div>';
+   setTimeout(function(){input.focus();},50);
+ };
+ close.onclick=closeSearch;
+ overlay.onclick=function(e){if(e.target===overlay)closeSearch();};
+
+ function esc(v){
+   var d=document.createElement("div");
+   d.textContent=String(v==null?"":v);
+   return d.innerHTML;
+ }
+ function timeText(v){
+   var d=new Date(v);
+   if(isNaN(d.getTime())) return "";
+   return d.toLocaleString("ja-JP",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+ }
+
+ var timer=null;
+ input.oninput=function(){
+   clearTimeout(timer);
+   timer=setTimeout(search,200);
+ };
+
+ async function search(){
+   var q=input.value.trim();
+   if(!q){
+     results.innerHTML='<div class="fc-search-empty">検索したい言葉を入力してください</div>';
+     return;
+   }
+   results.innerHTML='<div class="fc-search-empty">検索中…</div>';
+
+   try{
+     var pair=await Promise.all([
+       db.from("messages").select("id,sender_id,receiver_id,content,created_at,is_deleted").eq("sender_id",currentUsername).eq("receiver_id",friendId).order("created_at",{ascending:false}),
+       db.from("messages").select("id,sender_id,receiver_id,content,created_at,is_deleted").eq("sender_id",friendId).eq("receiver_id",currentUsername).order("created_at",{ascending:false})
+     ]);
+     if(pair[0].error) throw pair[0].error;
+     if(pair[1].error) throw pair[1].error;
+
+     var lower=q.toLocaleLowerCase();
+     var rows=(pair[0].data||[]).concat(pair[1].data||[]).filter(function(x){
+       return !x.is_deleted && typeof x.content==="string" && x.content.toLocaleLowerCase().indexOf(lower)!==-1;
+     }).sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
+
+     if(!rows.length){
+       results.innerHTML='<div class="fc-search-empty">「'+esc(q)+'」に一致するメッセージはありません</div>';
+       return;
+     }
+
+     results.innerHTML="";
+     rows.forEach(function(row){
+       var btn=document.createElement("button");
+       btn.type="button";
+       btn.className="fc-search-result";
+       var name=row.sender_id===currentUsername ? "自分" : friendId;
+       btn.innerHTML='<div class="fc-search-result-name">'+esc(name)+'</div><div class="fc-search-result-text">'+esc(row.content)+'</div><div class="fc-search-result-time">'+esc(timeText(row.created_at))+'</div>';
+       btn.onclick=async function(){
+         closeSearch();
+         var el=document.querySelector('[data-message-id="'+CSS.escape(String(row.id))+'"]');
+         if(!el && typeof loadMessages==="function"){
+           await loadMessages();
+           el=document.querySelector('[data-message-id="'+CSS.escape(String(row.id))+'"]');
+         }
+         if(el){
+           el.scrollIntoView({behavior:"smooth",block:"center"});
+           el.classList.remove("fc-search-highlight");
+           void el.offsetWidth;
+           el.classList.add("fc-search-highlight");
+           setTimeout(function(){el.classList.remove("fc-search-highlight");},1600);
+         }
+       };
+       results.appendChild(btn);
+     });
+   }catch(err){
+     console.error("chat search error:",err);
+     results.innerHTML='<div class="fc-search-empty">検索に失敗しました</div>';
+   }
+ }
+})();
+</script>
+</body>
+</html>
