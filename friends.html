@@ -467,7 +467,7 @@ let radarSharePermanent=false,radarShareOwnedByThisDevice=false;
 function radarIsSharing(){return radarShareOwnedByThisDevice&&(radarSharePermanent||(!!radarShareExpiry&&radarShareExpiry.getTime()>Date.now()))}
 let radarCompassEventSeen=false,radarCompassCheckTimer=null;
 const radarProfiles=new Map();
-let radarMap=null,radarMapSelfMarker=null,radarMapFriendMarkers=new Map(),radarMapFriends=[],radarMapNames=new Map(),radarMapAvatars=new Map(),radarMapLastPositions=new Map(),radarMapMovingUntil=new Map();
+let radarMap=null,radarMapSelfMarker=null,radarMapSelfAvatar=null,radarMapFriendMarkers=new Map(),radarMapFriends=[],radarMapNames=new Map(),radarMapAvatars=new Map(),radarMapLastPositions=new Map(),radarMapMovingUntil=new Map();
 function radarMapEscape(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function radarInitMap(){
   if(radarMap)return true;
@@ -488,8 +488,9 @@ function radarRenderMap(){
   if(!radarInitMap())return;
   if(radarMyPosition){
     const ll=[radarMyPosition.latitude,radarMyPosition.longitude];
-    if(!radarMapSelfMarker)radarMapSelfMarker=L.marker(ll,{icon:radarMapIcon("me"),zIndexOffset:1000}).addTo(radarMap);
-    else radarMapSelfMarker.setLatLng(ll);
+    if(!radarMapSelfMarker)radarMapSelfMarker=L.marker(ll,{icon:radarMapIcon("me",radarMapSelfAvatar),zIndexOffset:1000}).addTo(radarMap);
+    else {radarMapSelfMarker.setLatLng(ll);if(radarMapSelfMarker._radarAvatar!==radarMapSelfAvatar){radarMapSelfMarker.setIcon(radarMapIcon("me",radarMapSelfAvatar));radarMapSelfMarker._radarAvatar=radarMapSelfAvatar}}
+    radarMapSelfMarker._radarAvatar=radarMapSelfAvatar;
     radarMapSelfMarker.bindPopup("📍 自分の現在地");
   }
   const activeIds=new Set();
@@ -721,12 +722,14 @@ async function radarLoadFriends(){
     .sort((a,b)=>new Date(b.updated_at).getTime()-new Date(a.updated_at).getTime());
   document.getElementById("radarCount").textContent=sharedFriends.length+"人";
   const ids=sharedFriends.map(r=>r.user_id).filter(Boolean);
+  const profileIds=[...new Set([...ids,...(currentUsername?[currentUsername]:[])])];
   let names=new Map(),avatars=new Map();
-  if(ids.length){
-    const {data:profiles,error:profileError}=await supabaseClient.from("profiles").select("user_id,name,avatar_url").in("user_id",ids);
+  if(profileIds.length){
+    const {data:profiles,error:profileError}=await supabaseClient.from("profiles").select("user_id,name,avatar_url").in("user_id",profileIds);
     if(profileError)console.warn("レーダープロフィール取得:",profileError);
     names=new Map((profiles||[]).map(p=>[p.user_id,p.name||p.user_id]));
     avatars=new Map((profiles||[]).filter(p=>p.avatar_url).map(p=>[p.user_id,p.avatar_url]));
+    radarMapSelfAvatar=avatars.get(currentUsername)||null;
   }
   radarMapFriends=sharedFriends;radarMapNames=names;radarMapAvatars=avatars;radarRenderMap();
   if(!sharedFriends.length){list.innerHTML='<div class="radar-empty">現在、相互に位置共有中のフレンドはいません。<br>自分と友達の両方が共有を開始すると表示されます。</div>';return}
