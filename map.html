@@ -32,6 +32,8 @@
     .map-title strong{color:var(--theme-text);font-size:16px}
     #friendMap{height:min(64vh,620px);min-height:360px;width:100%;border-radius:15px;background:#e9eef5;z-index:1}
     #friendMap.pseudo-fullscreen{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;height:100vh!important;min-height:0!important;border-radius:0!important;z-index:100010!important}
+    #friendMap #exitFullscreenButton{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:100020;padding:11px 14px;border-radius:12px;background:rgba(35,30,55,.92);color:#fff;font-size:13px;box-shadow:0 2px 12px #0004}
+    #friendMap.pseudo-fullscreen #exitFullscreenButton,#friendMap:fullscreen #exitFullscreenButton{display:block}
     .map-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
     .map-actions button{padding:11px 5px;background:var(--theme-light);color:var(--theme-text);font-size:12px}
     .help{font-size:11px;color:#89839a;line-height:1.55;margin:10px 4px 2px}
@@ -99,7 +101,7 @@
     </section>
     <section class="panel map-panel">
       <div class="map-title"><strong>🌏 みんなの位置</strong><span id="friendCount" class="friend-meta">0人</span></div>
-      <div id="friendMap" role="application" aria-label="自分と相互位置共有中のフレンドの地図"></div>
+      <div id="friendMap" role="application" aria-label="自分と相互位置共有中のフレンドの地図"><button id="exitFullscreenButton" type="button" aria-label="全画面表示を閉じる">✕ 全画面を閉じる</button></div>
       <div class="map-actions">
         <button id="myLocationButton" type="button">📍 現在地を取得</button>
         <button id="refreshButton" type="button">🔄 更新</button>
@@ -246,6 +248,7 @@
     $('myLocationButton').addEventListener('click',getOwnLocation);
     $('refreshButton').addEventListener('click',async()=>{await loadFriends();if(myPosition)renderMap();map?.invalidateSize(true)});
     $('fullscreenButton').addEventListener('click',()=>{const el=$('friendMap');setFullscreen(!document.fullscreenElement&&!el.classList.contains('pseudo-fullscreen'))});
+    $('exitFullscreenButton').addEventListener('click',()=>setFullscreen(false));
     document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){$('fullscreenButton').textContent='⛶ 全画面';map?.invalidateSize(true)}});
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(isSharing())startWatch();refreshShareState();loadFriends()}});
     window.addEventListener('beforeunload',()=>{stopWatch();clearInterval(pollTimer);clearInterval(expiryTimer);if(compassActive)window.removeEventListener('deviceorientation',headingHandler,true)});
