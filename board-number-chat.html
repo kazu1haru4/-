@@ -343,12 +343,28 @@ const themeMap={pink:["#ff82b2","#fff0f7"],purple:["#8f7cff","#f0edff"],blue:["#
 const theme=themeMap[localStorage.getItem("friendChatTheme")||"purple"]||themeMap.purple;
 document.documentElement.style.setProperty("--theme",theme[0]);
 function escapeHtml(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;")}
+// Supabaseのcoin_items.style_dataを使い、HTMLを編集せず装飾を変更できるようにする。
+const ITEM_STYLE_PROPERTIES=new Set(["border","borderColor","borderWidth","borderStyle","borderRadius","boxShadow","background","backgroundColor","backgroundImage","color","textShadow","fontWeight","fontStyle","textDecoration","letterSpacing","WebkitBackgroundClip","backgroundClip"]);
+function applyCoinItemStyle(element,itemKey){
+ if(!element||!itemKey)return;
+ const item=items[itemKey];if(!item?.style_data)return;
+ let styleData=item.style_data;
+ if(typeof styleData==="string"){try{styleData=JSON.parse(styleData)}catch(_){return}}
+ if(!styleData||typeof styleData!=="object"||Array.isArray(styleData))return;
+ Object.entries(styleData).forEach(([property,rawValue])=>{
+  if(!ITEM_STYLE_PROPERTIES.has(property)||typeof rawValue!=="string")return;
+  const value=rawValue.trim();
+  if(!value||value.length>500||/[{};]/.test(value)||/url\s*\(|expression\s*\(|javascript:/i.test(value))return;
+  const cssProperty=property==="WebkitBackgroundClip"?"-webkit-background-clip":property.replace(/[A-Z]/g,m=>"-"+m.toLowerCase());
+  element.style.setProperty(cssProperty,value,"important");
+ });
+}
 async function loadProfiles(usernames){
  usernames=[...new Set(usernames.filter(Boolean))]; if(!usernames.length)return;
  const {data,error}=await supabaseClient.from("profiles").select("user_id,name,avatar_url,equipped_item_key,equipped_name_decoration_key,equipped_chat_frame_key").in("user_id",usernames);
  if(error){console.error(error);return} (data||[]).forEach(p=>profiles[p.user_id]=p);
- const keys=[...new Set((data||[]).map(p=>p.equipped_item_key).filter(Boolean))];
- if(keys.length){const r=await supabaseClient.from("coin_items").select("item_key,icon,frame_color").in("item_key",keys);if(!r.error)(r.data||[]).forEach(i=>items[i.item_key]=i)}
+ const keys=[...new Set((data||[]).flatMap(p=>[p.equipped_item_key,p.equipped_name_decoration_key,p.equipped_chat_frame_key]).filter(Boolean))];
+ if(keys.length){const r=await supabaseClient.from("coin_items").select("item_key,icon,frame_color,style_data").in("item_key",keys);if(!r.error)(r.data||[]).forEach(i=>items[i.item_key]=i);else console.warn("アイテム装飾データ取得エラー:",r.error)}
 }
 function makeAvatar(username,member=false){
  const p=profiles[username],item=items[p?.equipped_item_key],div=document.createElement("div");
@@ -422,7 +438,7 @@ async function renderMembers(){
   const info=document.createElement("div");info.className="member-info";
   const roleText=member.user_id===room.created_by?"👑 管理者":member.role==="admin"?"🛡️ 副管理者":"メンバー";
   const roleClass=member.user_id===room.created_by?"owner":member.role==="admin"?"deputy":"";
-  const memberNameEl=document.createElement("div");const memberNameClass=getNameClass(profiles[member.user_id]?.equipped_name_decoration_key);memberNameEl.className=memberNameClass||"";memberNameEl.style.fontWeight="bold";memberNameEl.textContent=profiles[member.user_id]?.name||member.user_id;
+  const memberNameEl=document.createElement("div");const memberNameClass=getNameClass(profiles[member.user_id]?.equipped_name_decoration_key);memberNameEl.className=memberNameClass||"";memberNameEl.style.fontWeight="bold";memberNameEl.textContent=profiles[member.user_id]?.name||member.user_id;applyCoinItemStyle(memberNameEl,profiles[member.user_id]?.equipped_name_decoration_key);
   if(profiles[member.user_id]?.equipped_name_decoration_key==="admin_name"&&ADMIN_USERNAMES.has(member.user_id)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";memberNameEl.appendChild(crown)}
   info.appendChild(memberNameEl);const memberIdEl=document.createElement("div");memberIdEl.className="member-id";memberIdEl.textContent="@"+member.user_id;info.appendChild(memberIdEl);
   if(isOwner&&member.user_id!==username){const select=document.createElement("select");select.className="control";select.innerHTML="<option value='member'>通常メンバー</option><option value='admin'>副管理者</option>";select.value=member.role==="admin"?"admin":"member";select.onchange=async()=>{const {error}=await supabaseClient.rpc("board_set_subadmin",{target_board_id:Number(boardId),target_username:member.user_id,make_admin:select.value==="admin"});if(error)alert(error.message);await renderMembers()};info.appendChild(select)}
@@ -498,7 +514,7 @@ async function loadMessages(){
  const fragment=document.createDocumentFragment();
  messages.forEach(message=>{
   const row=document.createElement("div");row.className="row";row.dataset.boardMessageId=String(message.id);if(message.is_bot){const botAvatar=document.createElement("div");botAvatar.className="fc-bot-avatar";botAvatar.textContent="🤖";row.appendChild(botAvatar)}else row.appendChild(makeAvatar(message.sender_id));const bubble=document.createElement("div");bubble.className="bubble";
-  const senderNameEl=document.createElement("div");const chatCls=chatFrameClass(profiles[message.sender_id]?.equipped_chat_frame_key);if(message.is_bot)bubble.classList.add("fc-bot-bubble");else if(chatCls)bubble.classList.add(chatCls);const senderNameClass=getNameClass(profiles[message.sender_id]?.equipped_name_decoration_key);senderNameEl.className="name"+(senderNameClass?" "+senderNameClass:"");senderNameEl.textContent=message.is_bot?"フレンドチャットBOT":(profiles[message.sender_id]?.name||message.sender_id);if(message.is_bot)senderNameEl.classList.add("fc-bot-name");
+  const senderNameEl=document.createElement("div");const chatCls=chatFrameClass(profiles[message.sender_id]?.equipped_chat_frame_key);if(message.is_bot)bubble.classList.add("fc-bot-bubble");else if(chatCls)bubble.classList.add(chatCls);const senderNameClass=getNameClass(profiles[message.sender_id]?.equipped_name_decoration_key);senderNameEl.className="name"+(senderNameClass?" "+senderNameClass:"");senderNameEl.textContent=message.is_bot?"フレンドチャットBOT":(profiles[message.sender_id]?.name||message.sender_id);if(!message.is_bot)applyCoinItemStyle(senderNameEl,profiles[message.sender_id]?.equipped_name_decoration_key);if(!message.is_bot)applyCoinItemStyle(bubble,profiles[message.sender_id]?.equipped_chat_frame_key);if(message.is_bot)senderNameEl.classList.add("fc-bot-name");
   if(profiles[message.sender_id]?.equipped_name_decoration_key==="admin_name"&&ADMIN_USERNAMES.has(message.sender_id)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";senderNameEl.appendChild(crown)}
   if(message.edited_at){const edited=document.createElement("span");edited.className="edited";edited.textContent=" 編集済み";senderNameEl.appendChild(edited)}bubble.appendChild(senderNameEl);
   if(message.is_deleted)bubble.innerHTML+="<div class='deleted'>このメッセージは削除されました</div>";else{if(message.content)bubble.innerHTML+="<div class='content'>"+formatMentions(message.content)+"</div>";if(signed[message.id]){
@@ -507,7 +523,7 @@ if(raw.startsWith("video:"))bubble.appendChild(makeBoardMedia(signed[message.id]
 else if(raw.startsWith("audio:"))bubble.appendChild(makeBoardMedia(signed[message.id],"audio"));
 else{const holder=document.createElement("div");holder.className="message-image-lazy";holder.style.cssText="display:flex;align-items:center;justify-content:center;min-width:240px;min-height:120px;max-width:270px;border-radius:13px;background:#eeeaff;color:#6253c7;margin-top:6px;padding:12px";const button=document.createElement("button");button.type="button";button.textContent="🖼️ タップして画像を読み込む";button.style.cssText="border:0;background:#fff;border-radius:10px;padding:10px 12px;color:#6253c7;font-weight:bold";button.addEventListener("click",async e=>{e.stopPropagation();button.disabled=true;button.textContent="⏳ 読み込み中…";try{const {data,error}=await supabaseClient.storage.from("chat-images").createSignedUrl(String(message.image_url),3600);if(error||!data?.signedUrl)throw error||new Error("画像URLを取得できませんでした");const img=document.createElement("img");img.className="message-image";img.src=data.signedUrl;img.alt="送信画像";holder.replaceWith(img)}catch(error){console.error("画像読み込みエラー:",error);button.disabled=false;button.textContent="🖼️ タップして画像を読み込む"}});holder.appendChild(button);bubble.appendChild(holder)}
 }}
-  replies.filter(r=>r.board_message_id===message.id).forEach(reply=>{const div=document.createElement("div");div.className="reply";const replyNameEl=document.createElement("b");const replyNameClass=getNameClass(profiles[reply.sender_id]?.equipped_name_decoration_key);if(replyNameClass)replyNameEl.className=replyNameClass;replyNameEl.textContent=profiles[reply.sender_id]?.name||reply.sender_id;if(profiles[reply.sender_id]?.equipped_name_decoration_key==="admin_name"&&ADMIN_USERNAMES.has(reply.sender_id)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";replyNameEl.appendChild(crown)}div.appendChild(replyNameEl);div.appendChild(document.createTextNode("："+reply.content));bubble.appendChild(div)});
+  replies.filter(r=>r.board_message_id===message.id).forEach(reply=>{const div=document.createElement("div");div.className="reply";const replyNameEl=document.createElement("b");const replyNameClass=getNameClass(profiles[reply.sender_id]?.equipped_name_decoration_key);if(replyNameClass)replyNameEl.className=replyNameClass;replyNameEl.textContent=profiles[reply.sender_id]?.name||reply.sender_id;applyCoinItemStyle(replyNameEl,profiles[reply.sender_id]?.equipped_name_decoration_key);if(profiles[reply.sender_id]?.equipped_name_decoration_key==="admin_name"&&ADMIN_USERNAMES.has(reply.sender_id)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";replyNameEl.appendChild(crown)}div.appendChild(replyNameEl);div.appendChild(document.createTextNode("："+reply.content));bubble.appendChild(div)});
   const ownReactions=reactions.filter(r=>r.board_message_id===message.id);if(ownReactions.length){const div=document.createElement("div");div.className="reactions";const counts={};ownReactions.forEach(r=>{counts[r.reaction]=(counts[r.reaction]||0)+1});Object.entries(counts).forEach(([reaction,count])=>{const span=document.createElement("span");span.className="reaction";span.textContent=reaction+" "+count;div.appendChild(span)});bubble.appendChild(div)}
   if(message.sender_id===username){const read=document.createElement("div");read.className="read";const count=reads.filter(r=>r.board_message_id===message.id).length;read.textContent=count?"既読 "+count+"人":"";bubble.appendChild(read)}
   const menu=document.createElement("div");menu.className="menu";const reactionButton=document.createElement("button");reactionButton.textContent="😀 リアクション";const replyButton=document.createElement("button");replyButton.textContent="↩️ 返信";menu.append(reactionButton,replyButton);
