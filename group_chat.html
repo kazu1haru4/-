@@ -273,6 +273,31 @@ body{display:flex;flex-direction:column}
 .fc-notify-row input{width:22px;height:22px;accent-color:#8f7cff}
 .fc-notify-close{width:100%;margin-top:12px;padding:11px;border:0;border-radius:11px;background:#eee;color:#333;font-weight:700}
 .fc-bot-avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e9e4ff,#d7f3ff);font-size:22px;border:2px solid #fff;box-shadow:0 2px 8px #0002}.fc-bot-name{color:#6f61d9;font-weight:800}.fc-bot-bubble{background:#f0edff!important;border:1px solid #d9d0ff}
+
+/* ===== 予約送信 ===== */
+#fcScheduledOverlay{display:none;position:fixed;inset:0;z-index:100500;background:rgba(20,18,35,.58);align-items:center;justify-content:center;padding:14px}
+#fcScheduledOverlay.show{display:flex}
+#fcScheduledDialog{width:100%;max-width:460px;max-height:90dvh;overflow:auto;background:#fff;border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.25);color:#333}
+.fcScheduledTitle{font-size:19px;font-weight:800;text-align:center;margin:0 0 5px}
+.fcScheduledSub{font-size:12px;color:#888;text-align:center;margin:0 0 14px}
+.fcScheduledLabel{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+.fcScheduledTextarea,.fcScheduledDate{width:100%;box-sizing:border-box;border:1px solid #ddd8ef;border-radius:11px;padding:11px;font:inherit;font-size:15px;background:#fff;color:#222}
+.fcScheduledTextarea{min-height:86px;resize:vertical}
+.fcScheduledDate{min-height:44px}
+.fcScheduledPrimary{width:100%;border:0;border-radius:12px;padding:13px;background:#7867e8;color:#fff;font-weight:800;font-size:15px;margin-top:12px}
+.fcScheduledSecondary{width:100%;border:0;border-radius:11px;padding:11px;background:#f0eef8;color:#514a70;font-weight:700;margin-top:8px}
+.fcScheduledList{margin-top:16px;border-top:1px solid #eee;padding-top:12px}
+.fcScheduledItem{background:#f8f7fc;border:1px solid #ece9f5;border-radius:12px;padding:11px;margin:8px 0}
+.fcScheduledItemTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#777}
+.fcScheduledStatus{font-weight:800}
+.fcScheduledText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:8px 0;color:#333}
+.fcScheduledError{font-size:11px;color:#c44;margin-top:5px}
+.fcScheduledActions{display:flex;gap:7px;margin-top:8px}
+.fcScheduledActions button{flex:1;border:0;border-radius:9px;padding:8px;background:#eeeafc;color:#5548b5;font-weight:700}
+.fcScheduledActions button.cancel{background:#fff0f0;color:#b44}
+.fcScheduledEmpty{text-align:center;color:#999;font-size:13px;padding:18px 5px}
+.fcScheduledClose{width:100%;border:0;border-radius:11px;padding:11px;background:#eee;color:#444;font-weight:700;margin-top:12px}
+
 </style>
 </head>
 <body>
@@ -315,6 +340,26 @@ body{display:flex;flex-direction:column}
 <input id="imageInput" type="file" accept="image/*">
 <input id="videoInput" type="file" accept="video/*" style="display:none">
 <div id="memberModal" class="modal"><div class="modal-box"><div class="modal-title">👥 グループメンバー</div><div id="adminNote" class="admin-note" style="display:none">👑 管理者です。メンバーの副管理者設定と発言禁止設定ができます。</div><div id="memberList" class="member-list"><div class="member-loading">読み込み中...</div></div><div class="add-section"><div class="add-section-title">➕ メンバーを追加</div><input id="memberInput" type="text" placeholder="追加するユーザーID" autocomplete="off"><div class="modal-buttons"><button id="closeModalButton" type="button">閉じる</button><button id="addMemberButton" type="button">追加</button></div></div></div></div>
+
+<div id="fcScheduledOverlay" aria-hidden="true">
+ <section id="fcScheduledDialog" role="dialog" aria-modal="true" aria-labelledby="fcScheduledTitle">
+  <h2 id="fcScheduledTitle" class="fcScheduledTitle">⏰ 予約送信</h2>
+  <p class="fcScheduledSub" id="fcScheduledContextLabel"></p>
+  <label class="fcScheduledLabel" for="fcScheduledContent">メッセージ</label>
+  <textarea id="fcScheduledContent" class="fcScheduledTextarea" maxlength="2000" placeholder="送信するメッセージを入力"></textarea>
+  <label class="fcScheduledLabel" for="fcScheduledAt">送信日時（日本時間）</label>
+  <input id="fcScheduledAt" class="fcScheduledDate" type="datetime-local">
+  <p style="font-size:11px;color:#888;line-height:1.5;margin:6px 2px 0">予約は1分後〜30日後まで指定できます。送信は指定時刻から最大約1分以内に行われます。</p>
+  <button id="fcScheduledSave" class="fcScheduledPrimary" type="button">⏰ 予約する</button>
+  <button id="fcScheduledReset" class="fcScheduledSecondary" type="button" style="display:none">編集をやめる</button>
+  <div class="fcScheduledList">
+   <strong>予約一覧</strong>
+   <div id="fcScheduledItems" aria-live="polite"><div class="fcScheduledEmpty">読み込み中...</div></div>
+  </div>
+  <button id="fcScheduledClose" class="fcScheduledClose" type="button">閉じる</button>
+ </section>
+</div>
+
 <script>
 const SUPABASE_URL="https://yxonmqdyekwenyzekjwj.supabase.co";
 const SUPABASE_KEY="sb_publishable_IuQ6r_4vbGC9PP7cWJ9YRQ_Ai7tAfTJ";
@@ -652,7 +697,9 @@ function formatLastOnline(lastSeen){if(!lastSeen)return "最終オンライン�
 async function updateMyPresence(){if(!currentUsername)return;const {error}=await supabaseClient.from("user_presence").upsert({user_id:currentUsername,last_seen:new Date().toISOString()},{onConflict:"user_id"});if(error)console.error("オンライン状態更新エラー:",error)}
 async function getProfiles(usernames){const unique=[...new Set((usernames||[]).filter(Boolean))];if(!unique.length)return;const {data,error}=await supabaseClient.from("profiles").select("user_id,name,avatar_url,equipped_item_key,equipped_name_decoration_key,equipped_chat_frame_key").in("user_id",unique);if(error){console.error("プロフィール一括取得エラー:",error);return}const fetched=new Set();(data||[]).forEach(profile=>{profileCache[profile.user_id]=profile;fetched.add(profile.user_id)});unique.forEach(username=>{if(!fetched.has(username))profileCache[username]=null})}
 async function getProfile(username){if(!username)return null;if(Object.prototype.hasOwnProperty.call(profileCache,username))return profileCache[username];await getProfiles([username]);return profileCache[username]||null}
-async function getItems(itemKeys){const unique=[...new Set((itemKeys||[]).filter(Boolean))];if(!unique.length)return;const missing=unique.filter(key=>!Object.prototype.hasOwnProperty.call(itemCache,key));if(!missing.length)return;const {data,error}=await supabaseClient.from("coin_items").select("item_key,icon,frame_color,item_type").in("item_key",missing);if(error){console.error("装備アイテム一括取得エラー:",error);return}(data||[]).forEach(item=>{itemCache[item.item_key]=item});missing.forEach(key=>{if(!Object.prototype.hasOwnProperty.call(itemCache,key))itemCache[key]=null})}
+async function getItems(itemKeys){const unique=[...new Set((itemKeys||[]).filter(Boolean))];if(!unique.length)return;const missing=unique.filter(key=>!Object.prototype.hasOwnProperty.call(itemCache,key));if(!missing.length)return;const {data,error}=await supabaseClient.from("coin_items").select("item_key,icon,frame_color,item_type,style_data").in("item_key",missing);if(error){console.error("装備アイテム一括取得エラー:",error);return}(data||[]).forEach(item=>{itemCache[item.item_key]=item});missing.forEach(key=>{if(!Object.prototype.hasOwnProperty.call(itemCache,key))itemCache[key]=null})}
+const ITEM_STYLE_PROPERTIES=new Set(["border","borderColor","borderWidth","borderStyle","borderRadius","boxShadow","background","backgroundColor","backgroundImage","color","textShadow","fontWeight","fontStyle","textDecoration","letterSpacing","WebkitBackgroundClip","backgroundClip"]);
+function applyCoinItemStyle(el,item){if(!el||!item)return;let style=item.style_data;if(typeof style==="string"){try{style=JSON.parse(style)}catch(_){return}}if(!style||typeof style!=="object"||Array.isArray(style))return;Object.entries(style).forEach(([property,rawValue])=>{if(!ITEM_STYLE_PROPERTIES.has(property)||typeof rawValue!=="string")return;const value=rawValue.trim();if(!value||value.length>500||/[{};]/.test(value)||/url\s*\(|expression\s*\(|javascript:/i.test(value))return;const cssProperty=property==="WebkitBackgroundClip"?"-webkit-background-clip":property.replace(/[A-Z]/g,m=>"-"+m.toLowerCase());el.style.setProperty(cssProperty,value,"important")})}
 async function getEquippedItem(itemKey){if(!itemKey)return null;if(Object.prototype.hasOwnProperty.call(itemCache,itemKey))return itemCache[itemKey];await getItems([itemKey]);return itemCache[itemKey]||null}
 function createAvatarSync(profile){const username=profile?.user_id||"",item=profile?.equipped_item_key?itemCache[profile.equipped_item_key]:null,frame=document.createElement("div");frame.className="message-avatar-frame";const frameClass=getFrameClass(profile?.equipped_item_key,username);if(frameClass)frame.classList.add(frameClass);else frame.style.background=item?.frame_color||"#eee8ff";const avatar=document.createElement("div");avatar.className="message-avatar";if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="プロフィール画像";avatar.appendChild(img)}else avatar.textContent="👤";frame.appendChild(avatar);if(item?.icon){const badge=document.createElement("div");badge.className="message-avatar-badge show";badge.textContent=item.icon;badge.style.border="2px solid "+(item.frame_color||"#eee8ff");frame.appendChild(badge)}return frame}
 async function loadGroup(){if(!groupId){groupName.textContent="グループIDがありません";return}const {data,error}=await supabaseClient.from("groups").select("id,name,owner_id,icon_url").eq("id",groupId).maybeSingle();if(error){console.error("グループ取得エラー:",error);groupName.textContent="グループを読み込めませんでした";return}if(!data){groupName.textContent="グループが見つかりません";return}groupName.textContent=data.name||"グループ";groupOwnerId=data.owner_id||"";renderGroupIcon(data.icon_url||"");updateGroupAdminState()}
@@ -754,7 +801,7 @@ async function deleteGroup(){
   location.href="groups.html";
 }
 
-async function loadGroupMembers(){const {data,error}=await supabaseClient.from("group_members").select("id,group_id,user_id,role,created_at").eq("group_id",groupId).order("created_at",{ascending:true});if(error){console.error("グループメンバー取得エラー:",error);return}groupMembersCache=data||[];await getProfiles(groupMembersCache.map(member=>member.user_id));await getItems(Object.values(profileCache).filter(Boolean).flatMap(profile=>[profile.equipped_item_key,profile.equipped_chat_frame_key]));const me=groupMembersCache.find(member=>member.user_id===currentUsername);currentGroupRole=me?.role||"member";updateGroupAdminState()}
+async function loadGroupMembers(){const {data,error}=await supabaseClient.from("group_members").select("id,group_id,user_id,role,created_at").eq("group_id",groupId).order("created_at",{ascending:true});if(error){console.error("グループメンバー取得エラー:",error);return}groupMembersCache=data||[];await getProfiles(groupMembersCache.map(member=>member.user_id));await getItems(Object.values(profileCache).filter(Boolean).flatMap(profile=>[profile.equipped_item_key,profile.equipped_chat_frame_key,profile.equipped_name_decoration_key]));const me=groupMembersCache.find(member=>member.user_id===currentUsername);currentGroupRole=me?.role||"member";updateGroupAdminState()}
 async function loadGroupMutes(){const {data,error}=await supabaseClient.from("group_mutes").select("id,group_id,user_id,muted_until,created_by,created_at").eq("group_id",groupId);if(error){console.error("発言禁止情報取得エラー:",error);return}groupMutesCache=data||[];updateCurrentMute()}
 function updateCurrentMute(){currentMute=groupMutesCache.find(mute=>mute.user_id===currentUsername&&new Date(mute.muted_until).getTime()>Date.now())||null;if(muteTimer){clearTimeout(muteTimer);muteTimer=null}if(currentMute){const until=new Date(currentMute.muted_until);muteBanner.textContent="🔇 発言禁止中です。解除予定："+until.toLocaleString("ja-JP");muteBanner.classList.add("show");messageInput.disabled=true;sendButton.disabled=true;mediaPlusButton.disabled=true;const remaining=until.getTime()-Date.now();if(remaining>0)muteTimer=setTimeout(async()=>{await loadGroupMutes()},Math.min(remaining+500,2147483647))}else{muteBanner.textContent="";muteBanner.classList.remove("show");messageInput.disabled=false;sendButton.disabled=false;mediaPlusButton.disabled=false}}
 async function setMute(username,minutes){
@@ -830,9 +877,9 @@ function isNearBottom(){return messages.scrollHeight-messages.scrollTop-messages
 function renderMentions(text){if(!text)return "";const escaped=String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");return escaped.replace(/@([a-zA-Z0-9_\-]+)/g,(match,username)=>groupMembersCache.some(member=>member.user_id===username)?'<span class="mention">'+match+"</span>":match)}
 async function editMessage(messageId,content){const isGlobalAdmin=ADMIN_USERNAMES.has(currentUsername);const newContent=prompt(isGlobalAdmin?"🛡️ 管理者としてメッセージを編集してください":"メッセージを編集してください",content);if(newContent===null)return;const value=newContent.trim();if(!value)return;if(isGlobalAdmin){const {error}=await supabaseClient.rpc("admin_edit_group_message",{target_message_id:Number(messageId),new_content:fcBotFilterText(value)});if(error){console.error(error);alert("管理者によるメッセージ編集に失敗しました\n\n"+error.message);return}await refreshSingleMessage(messageId);return}let query=supabaseClient.from("group_messages").update({content:fcBotFilterText(value),edited_at:new Date().toISOString()}).eq("id",messageId);if(!isGroupAdmin)query=query.eq("sender_id",currentUsername);const {error}=await query;if(error){console.error(error);alert("メッセージの編集に失敗しました");return}await refreshSingleMessage(messageId)}
 async function deleteMessage(messageId){const isGlobalAdmin=ADMIN_USERNAMES.has(currentUsername);if(!confirm(isGlobalAdmin?"🛡️ 管理者としてこのメッセージを削除しますか？":"このメッセージを削除しますか？"))return;if(isGlobalAdmin){const {error}=await supabaseClient.rpc("admin_delete_group_message",{target_message_id:Number(messageId)});if(error){console.error(error);alert("管理者によるメッセージ削除に失敗しました\n\n"+error.message);return}await refreshSingleMessage(messageId);return}let query=supabaseClient.from("group_messages").update({is_deleted:true,content:""}).eq("id",messageId);if(!isGroupAdmin)query=query.eq("sender_id",currentUsername);const {error}=await query;if(error){console.error(error);alert("メッセージの削除に失敗しました");return}await refreshSingleMessage(messageId)}
-async function fetchMessageExtras(list){if(!list.length)return{profiles:[],replies:[],reactions:[],signedUrls:{}};const messageIds=list.map(message=>message.id),senderIds=list.map(message=>message.sender_id);const {data:replies}=await supabaseClient.from("group_replies").select("id,group_message_id,sender_id,reply_to_sender_id,content,created_at").in("group_message_id",messageIds).order("created_at",{ascending:true});const {data:reactions}=await supabaseClient.from("group_reactions").select("id,group_message_id,user_id,reaction").in("group_message_id",messageIds);await getProfiles([...senderIds,...(replies||[]).flatMap(reply=>[reply.sender_id,reply.reply_to_sender_id].filter(Boolean))]);await getItems(Object.values(profileCache).filter(Boolean).flatMap(profile=>[profile.equipped_item_key,profile.equipped_chat_frame_key]));return{replies:replies||[],reactions:reactions||[],signedUrls:{}}}
-function applyDecoratedName(el,profile,username){const decorationClasses=Object.values(NAME_DECORATION_MAP);decorationClasses.forEach(cls=>el.classList.remove(cls));el.querySelectorAll(".admin-name-badge").forEach(badge=>badge.remove());const name=profile?.name||username;const cls=getNameClass(profile?.equipped_name_decoration_key);if(cls)el.classList.add(cls);el.textContent=name;if(profile?.equipped_name_decoration_key==="admin_name"&&ADMIN_USERNAMES.has(username)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";el.appendChild(crown)}}
-function buildMessageElement(message,extras){const profile=profileCache[message.sender_id]||null,row=document.createElement("div");row.className="message-row";row.dataset.messageId=message.id;if(message.is_bot){const botAvatar=document.createElement("div");botAvatar.className="fc-bot-avatar";botAvatar.textContent="🤖";row.appendChild(botAvatar)}else row.appendChild(createAvatarSync(profile));const box=document.createElement("div");box.className="message";const chatFrameItem=profile?.equipped_chat_frame_key?itemCache[profile.equipped_chat_frame_key]:null;const chatFrameClass=getChatFrameClass(chatFrameItem?.item_key);if(message.is_bot)box.classList.add("fc-bot-bubble");else if(chatFrameClass)box.classList.add(chatFrameClass);const senderRow=document.createElement("div");senderRow.className="sender-row";const sender=document.createElement("div");sender.className="sender";if(message.is_bot){sender.textContent="フレンドチャットBOT";sender.classList.add("fc-bot-name")}else applyDecoratedName(sender,profile,message.sender_id);senderRow.appendChild(sender);const time=document.createElement("span");time.className="message-time";time.textContent=formatMessageTime(message.created_at);senderRow.appendChild(time);box.appendChild(senderRow);if(message.is_deleted){const deleted=document.createElement("div");deleted.className="deleted-message";deleted.textContent="このメッセージは削除されました";box.appendChild(deleted)}else{if(message.content){const content=document.createElement("div");content.className="content";content.innerHTML=renderMentions(message.content);box.appendChild(content)}if(message.image_url){
+async function fetchMessageExtras(list){if(!list.length)return{profiles:[],replies:[],reactions:[],signedUrls:{}};const messageIds=list.map(message=>message.id),senderIds=list.map(message=>message.sender_id);const {data:replies}=await supabaseClient.from("group_replies").select("id,group_message_id,sender_id,reply_to_sender_id,content,created_at").in("group_message_id",messageIds).order("created_at",{ascending:true});const {data:reactions}=await supabaseClient.from("group_reactions").select("id,group_message_id,user_id,reaction").in("group_message_id",messageIds);await getProfiles([...senderIds,...(replies||[]).flatMap(reply=>[reply.sender_id,reply.reply_to_sender_id].filter(Boolean))]);await getItems(Object.values(profileCache).filter(Boolean).flatMap(profile=>[profile.equipped_item_key,profile.equipped_chat_frame_key,profile.equipped_name_decoration_key]));return{replies:replies||[],reactions:reactions||[],signedUrls:{}}}
+function applyDecoratedName(el,profile,username){const decorationClasses=Object.values(NAME_DECORATION_MAP);decorationClasses.forEach(cls=>el.classList.remove(cls));el.querySelectorAll(".admin-name-badge").forEach(badge=>badge.remove());const name=profile?.name||username;const key=profile?.equipped_name_decoration_key;const cls=getNameClass(key);if(cls)el.classList.add(cls);el.textContent=name;applyCoinItemStyle(el,key?itemCache[key]:null);if(key==="admin_name"&&ADMIN_USERNAMES.has(username)){const crown=document.createElement("span");crown.className="admin-name-badge";crown.textContent="👑";el.appendChild(crown)}}
+function buildMessageElement(message,extras){const profile=profileCache[message.sender_id]||null,row=document.createElement("div");row.className="message-row";row.dataset.messageId=message.id;if(message.is_bot){const botAvatar=document.createElement("div");botAvatar.className="fc-bot-avatar";botAvatar.textContent="🤖";row.appendChild(botAvatar)}else row.appendChild(createAvatarSync(profile));const box=document.createElement("div");box.className="message";const chatFrameItem=profile?.equipped_chat_frame_key?itemCache[profile.equipped_chat_frame_key]:null;const chatFrameClass=getChatFrameClass(chatFrameItem?.item_key);if(message.is_bot)box.classList.add("fc-bot-bubble");else{if(chatFrameClass)box.classList.add(chatFrameClass);applyCoinItemStyle(box,chatFrameItem);}const senderRow=document.createElement("div");senderRow.className="sender-row";const sender=document.createElement("div");sender.className="sender";if(message.is_bot){sender.textContent="フレンドチャットBOT";sender.classList.add("fc-bot-name")}else applyDecoratedName(sender,profile,message.sender_id);senderRow.appendChild(sender);const time=document.createElement("span");time.className="message-time";time.textContent=formatMessageTime(message.created_at);senderRow.appendChild(time);box.appendChild(senderRow);if(message.is_deleted){const deleted=document.createElement("div");deleted.className="deleted-message";deleted.textContent="このメッセージは削除されました";box.appendChild(deleted)}else{if(message.content){const content=document.createElement("div");content.className="content";content.innerHTML=renderMentions(message.content);box.appendChild(content)}if(message.image_url){
 const mediaRaw=String(message.image_url||"");
 const kind=mediaRaw.startsWith("video:")?"video":mediaRaw.startsWith("audio:")?"audio":"image";
 box.appendChild(makeMediaElement(message,kind));
@@ -998,7 +1045,7 @@ const {error}=await supabaseClient.from("notifications").insert(rows);
 if(error)console.error("メンション通知エラー:",error)
 }
 
-async function loadMembers(){memberList.innerHTML='<div class="member-loading">読み込み中...</div>';const {data:members,error}=await supabaseClient.from("group_members").select("id,group_id,user_id,role,created_at").eq("group_id",groupId).order("created_at",{ascending:true});if(error){console.error(error);memberList.innerHTML='<div class="member-empty">メンバーを読み込めませんでした</div>';return}if(!members?.length){memberList.innerHTML='<div class="member-empty">メンバーがいません</div>';return}const usernames=members.map(member=>member.user_id),{data:presenceData}=await supabaseClient.from("user_presence").select("user_id,last_seen").in("user_id",usernames),presenceMap={};(presenceData||[]).forEach(item=>{presenceMap[item.user_id]=item.last_seen});await getProfiles(usernames);await getItems(usernames.map(username=>profileCache[username]?.equipped_item_key));const fragment=document.createDocumentFragment();members.forEach(member=>{const profile=profileCache[member.user_id]||null,item=profile?.equipped_item_key?itemCache[profile.equipped_item_key]:null,itemElement=document.createElement("div");itemElement.className="member-item";const iconFrame=document.createElement("div");iconFrame.className="member-icon-frame";const frameClass=getFrameClass(profile?.equipped_item_key,member.user_id);if(frameClass)iconFrame.classList.add(frameClass);else iconFrame.style.background=item?.frame_color||"#eee8ff";const icon=document.createElement("div");icon.className="member-icon";if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="プロフィール画像";icon.appendChild(img)}else icon.textContent="👤";iconFrame.appendChild(icon);if(item?.icon){const badge=document.createElement("div");badge.className="member-icon-badge show";badge.textContent=item.icon;badge.style.border="2px solid "+(item.frame_color||"#eee8ff");iconFrame.appendChild(badge)}itemElement.appendChild(iconFrame);const info=document.createElement("div");info.className="member-info";const name=document.createElement("div");name.className="member-name";applyDecoratedName(name,profile,member.user_id);info.appendChild(name);const id=document.createElement("div");id.className="member-id";id.textContent="@"+member.user_id;info.appendChild(id);const lastSeen=presenceMap[member.user_id],online=isOnline(lastSeen),status=document.createElement("div");status.className="member-status "+(online?"online":"offline");status.textContent=online?"● オンライン":"● オフライン";info.appendChild(status);if(!online){const last=document.createElement("div");last.className="last-online";last.textContent=formatLastOnline(lastSeen);info.appendChild(last)}const roleBadge=document.createElement("div");roleBadge.className="role-badge";if(member.user_id===groupOwnerId){roleBadge.classList.add("role-owner");roleBadge.textContent="👑 オーナー"}else if(member.role==="admin"){roleBadge.classList.add("role-admin");roleBadge.textContent="🛡️ 副管理者"}else{roleBadge.classList.add("role-member");roleBadge.textContent="メンバー"}info.appendChild(roleBadge);const mute=groupMutesCache.find(m=>m.user_id===member.user_id&&new Date(m.muted_until).getTime()>Date.now());if(mute){const muteStatus=document.createElement("div");muteStatus.className="member-mute-status";muteStatus.textContent="🔇 発言禁止中";info.appendChild(muteStatus)}if(currentUsername===groupOwnerId&&member.user_id!==groupOwnerId){const roleControl=document.createElement("select");roleControl.className="role-control";const memberOption=document.createElement("option");memberOption.value="member";memberOption.textContent="通常メンバー";const adminOption=document.createElement("option");adminOption.value="admin";adminOption.textContent="副管理者";roleControl.appendChild(memberOption);roleControl.appendChild(adminOption);roleControl.value=member.role==="admin"?"admin":"member";roleControl.addEventListener("change",async()=>{await setDeputyAdmin(member.user_id,roleControl.value==="admin")});info.appendChild(roleControl)}if((isGroupAdmin||ADMIN_USERNAMES.has(currentUsername))&&member.user_id!==currentUsername&&member.user_id!==groupOwnerId){const muteControl=document.createElement("input");muteControl.type="number";muteControl.min="1";muteControl.placeholder="発言禁止（分）";muteControl.className="mute-control";info.appendChild(muteControl);const muteButton=document.createElement("button");muteButton.type="button";muteButton.className="mute-control";muteButton.textContent="🔇 発言禁止";muteButton.addEventListener("click",async()=>{await setMute(member.user_id,muteControl.value)});info.appendChild(muteButton);if(mute){const clearButton=document.createElement("button");clearButton.type="button";clearButton.className="mute-clear-button";clearButton.textContent="🔊 発言禁止を解除";clearButton.addEventListener("click",async()=>{await clearMute(member.user_id)});info.appendChild(clearButton)}}
+async function loadMembers(){memberList.innerHTML='<div class="member-loading">読み込み中...</div>';const {data:members,error}=await supabaseClient.from("group_members").select("id,group_id,user_id,role,created_at").eq("group_id",groupId).order("created_at",{ascending:true});if(error){console.error(error);memberList.innerHTML='<div class="member-empty">メンバーを読み込めませんでした</div>';return}if(!members?.length){memberList.innerHTML='<div class="member-empty">メンバーがいません</div>';return}const usernames=members.map(member=>member.user_id),{data:presenceData}=await supabaseClient.from("user_presence").select("user_id,last_seen").in("user_id",usernames),presenceMap={};(presenceData||[]).forEach(item=>{presenceMap[item.user_id]=item.last_seen});await getProfiles(usernames);await getItems(usernames.flatMap(username=>[profileCache[username]?.equipped_item_key,profileCache[username]?.equipped_name_decoration_key]));const fragment=document.createDocumentFragment();members.forEach(member=>{const profile=profileCache[member.user_id]||null,item=profile?.equipped_item_key?itemCache[profile.equipped_item_key]:null,itemElement=document.createElement("div");itemElement.className="member-item";const iconFrame=document.createElement("div");iconFrame.className="member-icon-frame";const frameClass=getFrameClass(profile?.equipped_item_key,member.user_id);if(frameClass)iconFrame.classList.add(frameClass);else iconFrame.style.background=item?.frame_color||"#eee8ff";const icon=document.createElement("div");icon.className="member-icon";if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="プロフィール画像";icon.appendChild(img)}else icon.textContent="👤";iconFrame.appendChild(icon);if(item?.icon){const badge=document.createElement("div");badge.className="member-icon-badge show";badge.textContent=item.icon;badge.style.border="2px solid "+(item.frame_color||"#eee8ff");iconFrame.appendChild(badge)}itemElement.appendChild(iconFrame);const info=document.createElement("div");info.className="member-info";const name=document.createElement("div");name.className="member-name";applyDecoratedName(name,profile,member.user_id);info.appendChild(name);const id=document.createElement("div");id.className="member-id";id.textContent="@"+member.user_id;info.appendChild(id);const lastSeen=presenceMap[member.user_id],online=isOnline(lastSeen),status=document.createElement("div");status.className="member-status "+(online?"online":"offline");status.textContent=online?"● オンライン":"● オフライン";info.appendChild(status);if(!online){const last=document.createElement("div");last.className="last-online";last.textContent=formatLastOnline(lastSeen);info.appendChild(last)}const roleBadge=document.createElement("div");roleBadge.className="role-badge";if(member.user_id===groupOwnerId){roleBadge.classList.add("role-owner");roleBadge.textContent="👑 オーナー"}else if(member.role==="admin"){roleBadge.classList.add("role-admin");roleBadge.textContent="🛡️ 副管理者"}else{roleBadge.classList.add("role-member");roleBadge.textContent="メンバー"}info.appendChild(roleBadge);const mute=groupMutesCache.find(m=>m.user_id===member.user_id&&new Date(m.muted_until).getTime()>Date.now());if(mute){const muteStatus=document.createElement("div");muteStatus.className="member-mute-status";muteStatus.textContent="🔇 発言禁止中";info.appendChild(muteStatus)}if(currentUsername===groupOwnerId&&member.user_id!==groupOwnerId){const roleControl=document.createElement("select");roleControl.className="role-control";const memberOption=document.createElement("option");memberOption.value="member";memberOption.textContent="通常メンバー";const adminOption=document.createElement("option");adminOption.value="admin";adminOption.textContent="副管理者";roleControl.appendChild(memberOption);roleControl.appendChild(adminOption);roleControl.value=member.role==="admin"?"admin":"member";roleControl.addEventListener("change",async()=>{await setDeputyAdmin(member.user_id,roleControl.value==="admin")});info.appendChild(roleControl)}if((isGroupAdmin||ADMIN_USERNAMES.has(currentUsername))&&member.user_id!==currentUsername&&member.user_id!==groupOwnerId){const muteControl=document.createElement("input");muteControl.type="number";muteControl.min="1";muteControl.placeholder="発言禁止（分）";muteControl.className="mute-control";info.appendChild(muteControl);const muteButton=document.createElement("button");muteButton.type="button";muteButton.className="mute-control";muteButton.textContent="🔇 発言禁止";muteButton.addEventListener("click",async()=>{await setMute(member.user_id,muteControl.value)});info.appendChild(muteButton);if(mute){const clearButton=document.createElement("button");clearButton.type="button";clearButton.className="mute-clear-button";clearButton.textContent="🔊 発言禁止を解除";clearButton.addEventListener("click",async()=>{await clearMute(member.user_id)});info.appendChild(clearButton)}}
 const canKick=isGroupAdmin&&member.user_id!==currentUsername&&member.user_id!==groupOwnerId&&(currentGroupRole!=="admin"||member.role!=="admin");
 if(canKick){const kickButton=document.createElement("button");kickButton.type="button";kickButton.className="mute-clear-button";kickButton.style.background="#fff0f0";kickButton.style.color="#d9534f";kickButton.textContent="🚪 グループから蹴る";kickButton.addEventListener("click",async()=>{await kickGroupMember(member.user_id)});info.appendChild(kickButton)}itemElement.appendChild(info);fragment.appendChild(itemElement)});memberList.innerHTML="";memberList.appendChild(fragment)}
 async function leaveGroup(){
@@ -1292,49 +1339,88 @@ if(document.readyState==="loading"){
 </div>
 
 
-<script>
-/* Friend Chat: 装飾スタイルをSupabaseのcoin_itemsから読み込む */
-(async()=>{
-  try{
-    const client=supabaseClient;
-    if(!client)return;
-    const {data,error}=await client.from("coin_items").select("item_key,item_type,frame_color,style_data");
-    if(error){console.warn("coin_items style load:",error);return;}
-    const safeKey=k=>String(k||"").replace(/[^a-zA-Z0-9_-]/g,"");
-    const styleMap={frame:k=>k==="admin"?"admin-frame":"frame-"+k,name_decoration:k=>k==="admin_name"?"name-decoration-admin":"name-decoration-"+k,background:k=>k==="admin_bg"?"background-admin":"background-"+k,chat_frame:k=>k==="admin_chat"?"chat-frame-admin":"chat-frame-"+k};
-    const rules=[];
-    for(const item of (data||[])){
-      const key=safeKey(item.item_key);
-      const type=String(item.item_type||"");
-      const fn=styleMap[type];
-      if(!key||!fn)continue;
-      const cls=safeKey(fn(key));
-      const style=(item.style_data&&typeof item.style_data==="object")?item.style_data:{};
-      const declarations=[];
-      for(const [prop,value] of Object.entries(style)){
-        if(value==null||value==="")continue;
-        const cssProp=String(prop).replace(/[A-Z]/g,m=>"-"+m.toLowerCase());
-        declarations.push(`${cssProp}:${String(value)} !important`);
-      }
-      if(!declarations.length && item.frame_color){
-        if(type==="frame")declarations.push(`background:${item.frame_color} !important`);
-        else if(type==="name_decoration")declarations.push(`color:${item.frame_color} !important`);
-        else if(type==="background")declarations.push(`background:${item.frame_color} !important`);
-        else if(type==="chat_frame")declarations.push(`border-color:${item.frame_color} !important`);
-      }
-      if(declarations.length)rules.push(`.${cls}{${declarations.join(";")}}`);
-    }
-    if(rules.length){
-      const style=document.createElement("style");
-      style.id="fc-supabase-item-styles";
-      style.textContent=rules.join("\n");
-      document.head.appendChild(style);
-    }
-  }catch(e){console.warn("Supabase item style init:",e)}
-})();
-</script>
+
 
 
 <div id="fcNotifyOverlay" class="fc-notify-overlay" aria-hidden="true"><div class="fc-notify-box" role="dialog" aria-modal="true" aria-labelledby="fcNotifyTitle"><div id="fcNotifyTitle" class="fc-notify-title">🔔 このチャットの通知設定</div><div class="fc-notify-desc" id="fcNotifyDesc">通知をOFFにすると、この相手からの通知が届かなくなります。</div><label class="fc-notify-row"><span>チャット通知</span><input id="fcNotifyToggle" type="checkbox" checked></label><button id="fcNotifyClose" class="fc-notify-close" type="button">閉じる</button></div></div>
+
+<script>
+(()=>{
+ const fcScheduledDb = supabaseClient;
+ const fcScheduledScope = "group";
+ const fcScheduledTarget = String(groupId || "");
+ const fcScheduledLabel = ""+String(groupName?.textContent || "このグループ").replaceAll("\"","\\\"")+"";
+ const overlay=document.getElementById("fcScheduledOverlay");
+ const content=document.getElementById("fcScheduledContent");
+ const dateInput=document.getElementById("fcScheduledAt");
+ const saveButton=document.getElementById("fcScheduledSave");
+ const resetButton=document.getElementById("fcScheduledReset");
+ const itemsEl=document.getElementById("fcScheduledItems");
+ const contextLabel=document.getElementById("fcScheduledContextLabel");
+ let editingId=null;
+ const pad=n=>String(n).padStart(2,"0");
+ function localInputValue(date){return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+"T"+pad(date.getHours())+":"+pad(date.getMinutes())}
+ function setDateLimits(){const now=new Date();dateInput.min=localInputValue(new Date(now.getTime()+60000));dateInput.max=localInputValue(new Date(now.getTime()+30*86400000));if(!dateInput.value)dateInput.value=localInputValue(new Date(now.getTime()+10*60000))}
+ function escapeText(value){return String(value??"")}
+ function statusLabel(status){return ({pending:"予約中",sent:"送信完了",failed:"送信失敗",cancelled:"キャンセル済み",processing:"送信処理中"})[status]||status}
+ function formatDate(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return "日時不明";return new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)}
+ function closeMenu(){document.getElementById("groupMenu").style.display="none";}
+ function resetForm(){editingId=null;content.value="";saveButton.textContent="⏰ 予約する";resetButton.style.display="none";setDateLimits()}
+ function startEdit(row){editingId=row.id;content.value=row.content||"";dateInput.value=localInputValue(new Date(row.scheduled_at));saveButton.textContent="変更を保存";resetButton.style.display="block";content.focus()}
+ async function loadList(){
+  itemsEl.innerHTML='<div class="fcScheduledEmpty">読み込み中...</div>';
+  const {data,error}=await fcScheduledDb.rpc("fc_list_scheduled_messages",{p_scope_type:fcScheduledScope,p_target_id:fcScheduledTarget});
+  if(error){console.error("予約一覧の取得エラー:",error);itemsEl.textContent="予約一覧を読み込めませんでした。";return}
+  itemsEl.innerHTML="";
+  if(!data||!data.length){itemsEl.innerHTML='<div class="fcScheduledEmpty">予約はまだありません。</div>';return}
+  data.forEach(row=>{
+   const card=document.createElement("article");card.className="fcScheduledItem";
+   const top=document.createElement("div");top.className="fcScheduledItemTop";
+   const status=document.createElement("span");status.className="fcScheduledStatus";status.textContent=statusLabel(row.status);
+   const when=document.createElement("span");when.textContent=formatDate(row.scheduled_at);
+   top.append(status,when);card.appendChild(top);
+   const body=document.createElement("div");body.className="fcScheduledText";body.textContent=row.content||"";card.appendChild(body);
+   if(row.status==="failed"&&row.error_message){const err=document.createElement("div");err.className="fcScheduledError";err.textContent="理由: "+row.error_message;card.appendChild(err)}
+   if(row.status==="pending"){
+    const actions=document.createElement("div");actions.className="fcScheduledActions";
+    const edit=document.createElement("button");edit.type="button";edit.textContent="✏️ 編集";edit.addEventListener("click",()=>startEdit(row));
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="cancel";cancel.textContent="キャンセル";
+    cancel.addEventListener("click",async()=>{if(!confirm("この予約をキャンセルしますか？"))return;cancel.disabled=true;const {data:ok,error}=await fcScheduledDb.rpc("fc_cancel_scheduled_message",{p_id:row.id});if(error||!ok){alert("キャンセルできませんでした。"+(error?.message?"\n"+error.message:""));cancel.disabled=false;return}if(editingId===row.id)resetForm();await loadList()});
+    actions.append(edit,cancel);card.appendChild(actions);
+   }
+   itemsEl.appendChild(card);
+  });
+ }
+ async function open(){
+  if(!fcScheduledTarget){alert("送信先を確認できませんでした。");return}
+  closeMenu();resetForm();contextLabel.textContent=fcScheduledLabel+" の予約だけを表示します";overlay.classList.add("show");overlay.setAttribute("aria-hidden","false");await loadList();
+ }
+ async function save(){
+  const text=content.value.trim();if(!text){alert("メッセージを入力してください。");return}
+  if(text.length>2000){alert("メッセージは2000文字以内にしてください。");return}
+  const date=new Date(dateInput.value);if(!dateInput.value||!Number.isFinite(date.getTime())){alert("送信日時を指定してください。");return}
+  if(date.getTime()<Date.now()+60000||date.getTime()>Date.now()+30*86400000){alert("送信日時は1分後から30日後まで指定できます。");return}
+  saveButton.disabled=true;
+  try{
+   const filtered=typeof fcBotFilterText==="function"?fcBotFilterText(text):text;
+   const result=editingId
+    ?await fcScheduledDb.rpc("fc_update_scheduled_message",{p_id:editingId,p_content:filtered,p_scheduled_at:date.toISOString()})
+    :await fcScheduledDb.rpc("fc_create_scheduled_message",{p_scope_type:fcScheduledScope,p_target_id:fcScheduledTarget,p_content:filtered,p_scheduled_at:date.toISOString()});
+   if(result.error)throw result.error;
+   if(editingId&&!result.data)throw new Error("予約が見つからないか、すでに送信処理が始まっています。");
+   resetForm();await loadList();
+  }catch(error){console.error("予約送信保存エラー:",error);alert("予約を保存できませんでした。\n"+(error?.message||error))}
+  finally{saveButton.disabled=false}
+ }
+ const menuButton=document.createElement("button");menuButton.type="button";menuButton.id="fcScheduledMenuButton";menuButton.textContent="⏰ 予約送信";
+ menuButton.addEventListener("click",open);
+ const menu=document.getElementById("groupMenu");if(menu&&!document.getElementById("fcScheduledMenuButton"))menu.appendChild(menuButton);
+ saveButton.addEventListener("click",save);resetButton.addEventListener("click",resetForm);
+ document.getElementById("fcScheduledClose").addEventListener("click",()=>{overlay.classList.remove("show");overlay.setAttribute("aria-hidden","true")});
+ overlay.addEventListener("click",e=>{if(e.target===overlay){overlay.classList.remove("show");overlay.setAttribute("aria-hidden","true")}});
+ setDateLimits();
+})();
+</script>
+
 </body>
 </html>

@@ -130,6 +130,31 @@ button:disabled{opacity:.5}#imageInput{display:none}
 .chat-frame-space{border:2px solid #7c5cff!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 14px rgba(124,92,255,.3)!important;background:#fff!important}
 .chat-frame-neon{border:2px solid #39d14a!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 14px rgba(57,255,20,.3)!important;background:#fff!important}.chat-frame-admin{border:2px solid #ffd700!important;box-shadow:0 0 0 2px rgba(255,255,255,.9),0 0 16px rgba(255,215,0,.55)!important;background:#fff!important}
 .fc-bot-avatar{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#e9e4ff,#d7f3ff);font-size:22px;border:2px solid #fff;box-shadow:0 2px 8px #0002}.fc-bot-name{color:#6f61d9;font-weight:800}.fc-bot-bubble{background:#f0edff!important;border:1px solid #d9d0ff}
+
+/* ===== 予約送信 ===== */
+#fcScheduledOverlay{display:none;position:fixed;inset:0;z-index:100500;background:rgba(20,18,35,.58);align-items:center;justify-content:center;padding:14px}
+#fcScheduledOverlay.show{display:flex}
+#fcScheduledDialog{width:100%;max-width:460px;max-height:90dvh;overflow:auto;background:#fff;border-radius:20px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.25);color:#333}
+.fcScheduledTitle{font-size:19px;font-weight:800;text-align:center;margin:0 0 5px}
+.fcScheduledSub{font-size:12px;color:#888;text-align:center;margin:0 0 14px}
+.fcScheduledLabel{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}
+.fcScheduledTextarea,.fcScheduledDate{width:100%;box-sizing:border-box;border:1px solid #ddd8ef;border-radius:11px;padding:11px;font:inherit;font-size:15px;background:#fff;color:#222}
+.fcScheduledTextarea{min-height:86px;resize:vertical}
+.fcScheduledDate{min-height:44px}
+.fcScheduledPrimary{width:100%;border:0;border-radius:12px;padding:13px;background:#7867e8;color:#fff;font-weight:800;font-size:15px;margin-top:12px}
+.fcScheduledSecondary{width:100%;border:0;border-radius:11px;padding:11px;background:#f0eef8;color:#514a70;font-weight:700;margin-top:8px}
+.fcScheduledList{margin-top:16px;border-top:1px solid #eee;padding-top:12px}
+.fcScheduledItem{background:#f8f7fc;border:1px solid #ece9f5;border-radius:12px;padding:11px;margin:8px 0}
+.fcScheduledItemTop{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#777}
+.fcScheduledStatus{font-weight:800}
+.fcScheduledText{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin:8px 0;color:#333}
+.fcScheduledError{font-size:11px;color:#c44;margin-top:5px}
+.fcScheduledActions{display:flex;gap:7px;margin-top:8px}
+.fcScheduledActions button{flex:1;border:0;border-radius:9px;padding:8px;background:#eeeafc;color:#5548b5;font-weight:700}
+.fcScheduledActions button.cancel{background:#fff0f0;color:#b44}
+.fcScheduledEmpty{text-align:center;color:#999;font-size:13px;padding:18px 5px}
+.fcScheduledClose{width:100%;border:0;border-radius:11px;padding:11px;background:#eee;color:#444;font-weight:700;margin-top:12px}
+
 </style>
 </head>
 <body>
@@ -201,6 +226,26 @@ button:disabled{opacity:.5}#imageInput{display:none}
 </div>
 </main>
 <div id="fcNotifyOverlay" class="fc-notify-overlay" aria-hidden="true"><div class="fc-notify-box" role="dialog" aria-modal="true" aria-labelledby="fcNotifyTitle"><div id="fcNotifyTitle" class="fc-notify-title">🔔 このチャットの通知設定</div><div class="fc-notify-desc" id="fcNotifyDesc">通知をOFFにすると、この相手からの通知が届かなくなります。</div><label class="fc-notify-row"><span>チャット通知</span><input id="fcNotifyToggle" type="checkbox" checked></label><button id="fcNotifyClose" class="fc-notify-close" type="button">閉じる</button></div></div>
+
+<div id="fcScheduledOverlay" aria-hidden="true">
+ <section id="fcScheduledDialog" role="dialog" aria-modal="true" aria-labelledby="fcScheduledTitle">
+  <h2 id="fcScheduledTitle" class="fcScheduledTitle">⏰ 予約送信</h2>
+  <p class="fcScheduledSub" id="fcScheduledContextLabel"></p>
+  <label class="fcScheduledLabel" for="fcScheduledContent">メッセージ</label>
+  <textarea id="fcScheduledContent" class="fcScheduledTextarea" maxlength="2000" placeholder="送信するメッセージを入力"></textarea>
+  <label class="fcScheduledLabel" for="fcScheduledAt">送信日時（日本時間）</label>
+  <input id="fcScheduledAt" class="fcScheduledDate" type="datetime-local">
+  <p style="font-size:11px;color:#888;line-height:1.5;margin:6px 2px 0">予約は1分後〜30日後まで指定できます。送信は指定時刻から最大約1分以内に行われます。</p>
+  <button id="fcScheduledSave" class="fcScheduledPrimary" type="button">⏰ 予約する</button>
+  <button id="fcScheduledReset" class="fcScheduledSecondary" type="button" style="display:none">編集をやめる</button>
+  <div class="fcScheduledList">
+   <strong>予約一覧</strong>
+   <div id="fcScheduledItems" aria-live="polite"><div class="fcScheduledEmpty">読み込み中...</div></div>
+  </div>
+  <button id="fcScheduledClose" class="fcScheduledClose" type="button">閉じる</button>
+ </section>
+</div>
+
 <script>
 const SUPABASE_URL="https://yxonmqdyekwenyzekjwj.supabase.co";
 const SUPABASE_KEY="sb_publishable_IuQ6r_4vbGC9PP7cWJ9YRQ_Ai7tAfTJ";
@@ -1304,5 +1349,84 @@ start();
  }
 })();
 </script>
+
+<script>
+(()=>{
+ const fcScheduledDb = db;
+ const fcScheduledScope = "direct";
+ const fcScheduledTarget = String(friendId || "");
+ const fcScheduledLabel = ""+String(friendName || friendId).replaceAll("\"","\\\"")+"";
+ const overlay=document.getElementById("fcScheduledOverlay");
+ const content=document.getElementById("fcScheduledContent");
+ const dateInput=document.getElementById("fcScheduledAt");
+ const saveButton=document.getElementById("fcScheduledSave");
+ const resetButton=document.getElementById("fcScheduledReset");
+ const itemsEl=document.getElementById("fcScheduledItems");
+ const contextLabel=document.getElementById("fcScheduledContextLabel");
+ let editingId=null;
+ const pad=n=>String(n).padStart(2,"0");
+ function localInputValue(date){return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+"T"+pad(date.getHours())+":"+pad(date.getMinutes())}
+ function setDateLimits(){const now=new Date();dateInput.min=localInputValue(new Date(now.getTime()+60000));dateInput.max=localInputValue(new Date(now.getTime()+30*86400000));if(!dateInput.value)dateInput.value=localInputValue(new Date(now.getTime()+10*60000))}
+ function escapeText(value){return String(value??"")}
+ function statusLabel(status){return ({pending:"予約中",sent:"送信完了",failed:"送信失敗",cancelled:"キャンセル済み",processing:"送信処理中"})[status]||status}
+ function formatDate(value){const d=new Date(value);if(!Number.isFinite(d.getTime()))return "日時不明";return new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false}).format(d)}
+ function closeMenu(){document.getElementById("fcHeaderMenu")?.classList.remove("show");}
+ function resetForm(){editingId=null;content.value="";saveButton.textContent="⏰ 予約する";resetButton.style.display="none";setDateLimits()}
+ function startEdit(row){editingId=row.id;content.value=row.content||"";dateInput.value=localInputValue(new Date(row.scheduled_at));saveButton.textContent="変更を保存";resetButton.style.display="block";content.focus()}
+ async function loadList(){
+  itemsEl.innerHTML='<div class="fcScheduledEmpty">読み込み中...</div>';
+  const {data,error}=await fcScheduledDb.rpc("fc_list_scheduled_messages",{p_scope_type:fcScheduledScope,p_target_id:fcScheduledTarget});
+  if(error){console.error("予約一覧の取得エラー:",error);itemsEl.textContent="予約一覧を読み込めませんでした。";return}
+  itemsEl.innerHTML="";
+  if(!data||!data.length){itemsEl.innerHTML='<div class="fcScheduledEmpty">予約はまだありません。</div>';return}
+  data.forEach(row=>{
+   const card=document.createElement("article");card.className="fcScheduledItem";
+   const top=document.createElement("div");top.className="fcScheduledItemTop";
+   const status=document.createElement("span");status.className="fcScheduledStatus";status.textContent=statusLabel(row.status);
+   const when=document.createElement("span");when.textContent=formatDate(row.scheduled_at);
+   top.append(status,when);card.appendChild(top);
+   const body=document.createElement("div");body.className="fcScheduledText";body.textContent=row.content||"";card.appendChild(body);
+   if(row.status==="failed"&&row.error_message){const err=document.createElement("div");err.className="fcScheduledError";err.textContent="理由: "+row.error_message;card.appendChild(err)}
+   if(row.status==="pending"){
+    const actions=document.createElement("div");actions.className="fcScheduledActions";
+    const edit=document.createElement("button");edit.type="button";edit.textContent="✏️ 編集";edit.addEventListener("click",()=>startEdit(row));
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="cancel";cancel.textContent="キャンセル";
+    cancel.addEventListener("click",async()=>{if(!confirm("この予約をキャンセルしますか？"))return;cancel.disabled=true;const {data:ok,error}=await fcScheduledDb.rpc("fc_cancel_scheduled_message",{p_id:row.id});if(error||!ok){alert("キャンセルできませんでした。"+(error?.message?"\n"+error.message:""));cancel.disabled=false;return}if(editingId===row.id)resetForm();await loadList()});
+    actions.append(edit,cancel);card.appendChild(actions);
+   }
+   itemsEl.appendChild(card);
+  });
+ }
+ async function open(){
+  if(!fcScheduledTarget){alert("送信先を確認できませんでした。");return}
+  closeMenu();resetForm();contextLabel.textContent=fcScheduledLabel+" の予約だけを表示します";overlay.classList.add("show");overlay.setAttribute("aria-hidden","false");await loadList();
+ }
+ async function save(){
+  const text=content.value.trim();if(!text){alert("メッセージを入力してください。");return}
+  if(text.length>2000){alert("メッセージは2000文字以内にしてください。");return}
+  const date=new Date(dateInput.value);if(!dateInput.value||!Number.isFinite(date.getTime())){alert("送信日時を指定してください。");return}
+  if(date.getTime()<Date.now()+60000||date.getTime()>Date.now()+30*86400000){alert("送信日時は1分後から30日後まで指定できます。");return}
+  saveButton.disabled=true;
+  try{
+   const filtered=typeof fcBotFilterText==="function"?fcBotFilterText(text):text;
+   const result=editingId
+    ?await fcScheduledDb.rpc("fc_update_scheduled_message",{p_id:editingId,p_content:filtered,p_scheduled_at:date.toISOString()})
+    :await fcScheduledDb.rpc("fc_create_scheduled_message",{p_scope_type:fcScheduledScope,p_target_id:fcScheduledTarget,p_content:filtered,p_scheduled_at:date.toISOString()});
+   if(result.error)throw result.error;
+   if(editingId&&!result.data)throw new Error("予約が見つからないか、すでに送信処理が始まっています。");
+   resetForm();await loadList();
+  }catch(error){console.error("予約送信保存エラー:",error);alert("予約を保存できませんでした。\n"+(error?.message||error))}
+  finally{saveButton.disabled=false}
+ }
+ const menuButton=document.createElement("button");menuButton.type="button";menuButton.id="fcScheduledMenuButton";menuButton.textContent="⏰ 予約送信";
+ menuButton.addEventListener("click",open);
+ const menu=document.getElementById("fcHeaderMenu");if(menu&&!document.getElementById("fcScheduledMenuButton"))menu.appendChild(menuButton);
+ saveButton.addEventListener("click",save);resetButton.addEventListener("click",resetForm);
+ document.getElementById("fcScheduledClose").addEventListener("click",()=>{overlay.classList.remove("show");overlay.setAttribute("aria-hidden","true")});
+ overlay.addEventListener("click",e=>{if(e.target===overlay){overlay.classList.remove("show");overlay.setAttribute("aria-hidden","true")}});
+ setDateLimits();
+})();
+</script>
+
 </body>
 </html>
