@@ -333,13 +333,18 @@ function frameClass(key){return frameMap[String(key||"")]||""}
 function nameClass(key){return nameMap[String(key||"")]||""}
 async function loadItem(key){if(!key)return null;const {data,error}=await db.from("coin_items").select("item_key,icon,frame_color,name,item_type,style_data").eq("item_key",key).maybeSingle();if(error)console.error("アイテム取得:",error);return data||null}
 
+const ITEM_STYLE_PROPERTIES=new Set(["border","borderColor","borderWidth","borderStyle","borderRadius","boxShadow","background","backgroundColor","backgroundImage","color","textShadow","fontWeight","fontStyle","textDecoration","letterSpacing","WebkitBackgroundClip","backgroundClip"]);
 function applyStyleData(el,item){
  if(!el||!item)return;
- const style=(item.style_data&&typeof item.style_data==="object")?item.style_data:{};
- for(const [prop,value] of Object.entries(style)){
-  if(value===null||value===undefined||value==="")continue;
-  const cssProp=String(prop).replace(/[A-Z]/g,m=>"-"+m.toLowerCase());
-  try{el.style.setProperty(cssProp,String(value),"important")}catch(e){console.warn("style_data適用失敗:",cssProp,e)}
+ let style=item.style_data;
+ if(typeof style==="string"){try{style=JSON.parse(style)}catch(_){return}}
+ if(!style||typeof style!=="object"||Array.isArray(style))return;
+ for(const [prop,rawValue] of Object.entries(style)){
+  if(!ITEM_STYLE_PROPERTIES.has(prop)||typeof rawValue!=="string")continue;
+  const value=rawValue.trim();
+  if(!value||value.length>500||/[{};]/.test(value)||/url\s*\(|expression\s*\(|javascript:/i.test(value))continue;
+  const cssProp=prop==="WebkitBackgroundClip"?"-webkit-background-clip":prop.replace(/[A-Z]/g,m=>"-"+m.toLowerCase());
+  try{el.style.setProperty(cssProp,value,"important")}catch(e){console.warn("style_data適用失敗:",cssProp,e)}
  }
 }
 
