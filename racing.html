@@ -198,6 +198,17 @@
         wheels.forEach(w=>{w.rotation.x-=state.speed*dt*1.8;});
         const road=nearestTrackDistance(car.position.x,car.position.z);
         if(road.distance>TRACK.width/2-1.2){state.speed=Math.max(0,state.speed-(road.distance>TRACK.width/2+8?23:12)*dt);}
+        // Fence collision: keep the car from passing through the rail and sharply reduce speed.
+        const fenceLimit=TRACK.width/2+1.9;
+        if(road.distance>fenceLimit){
+          const trackCenter=centerAt(road.t);
+          const away=car.position.clone().sub(trackCenter);
+          if(away.lengthSq()>0.0001){
+            away.normalize();
+            car.position.copy(trackCenter).addScaledVector(away,fenceLimit-0.12);
+          }
+          state.speed*=0.42;
+        }
         const angle=Math.atan2(car.position.z/TRACK.rz,car.position.x/TRACK.rx);const normalized=(angle+Math.PI*2)%(Math.PI*2);
         if(normalized>5.1)state.hasLeftStart=true;
         if(state.hasLeftStart&&state.lastAngle<4.8&&normalized>=4.8&&road.distance<TRACK.width/2){state.lap++;state.hasLeftStart=false;document.getElementById('lap').textContent=`${Math.min(state.lap,3)} / 3`;if(state.lap>=3)finishRace();else toast(`LAP ${state.lap+1}`);}
