@@ -14,10 +14,19 @@
     .topbar{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:calc(13px + env(safe-area-inset-top)) 16px 12px;pointer-events:none;background:linear-gradient(180deg,rgba(3,7,12,.72),transparent)}
     .brand{display:flex;align-items:center;gap:10px;pointer-events:auto}.brand-mark{width:38px;height:38px;border:1px solid rgba(97,228,244,.45);border-radius:12px;display:grid;place-items:center;background:rgba(9,22,32,.75);font-size:20px}.brand-name{font-size:13px;font-weight:900;letter-spacing:.16em}.brand-sub{font-size:9px;color:#a7b6c5;letter-spacing:.22em;margin-top:2px}.top-actions{display:flex;gap:8px;pointer-events:auto}.glass-btn{border:1px solid var(--line);background:rgba(9,15,24,.72);color:#f5f7fb;border-radius:11px;padding:10px 13px;font-size:12px;font-weight:750;backdrop-filter:blur(12px);cursor:pointer}.glass-btn:active,.control:active{transform:scale(.96)}
     .hud{position:fixed;z-index:3;top:82px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.hud-card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:11px 14px;backdrop-filter:blur(14px);box-shadow:0 10px 35px rgba(0,0,0,.2)}.hud-label{font-size:9px;letter-spacing:.16em;color:#9eabba;font-weight:800}.speed-row{display:flex;align-items:baseline;gap:5px;margin-top:2px}.speed{font-size:34px;line-height:1;font-weight:900;letter-spacing:-.06em;font-variant-numeric:tabular-nums}.unit{font-size:10px;color:#aeb9c7;font-weight:800}.gear{display:inline-grid;place-items:center;margin-left:7px;width:27px;height:27px;border-radius:8px;background:rgba(97,228,244,.14);color:var(--cyan);font-size:12px;font-weight:900}.race-info{display:flex;gap:8px}.mini-stat{min-width:72px;text-align:center}.mini-value{font-size:18px;font-weight:900;margin-top:4px;font-variant-numeric:tabular-nums}.timer{font-variant-numeric:tabular-nums}
-    .bottom-panel{position:fixed;z-index:4;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}.status{max-width:42%;padding:10px 13px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);font-size:11px;color:#c8d2df;line-height:1.45}.status strong{color:#fff}.controls{display:flex;align-items:flex-end;gap:12px;pointer-events:auto}.steer-group{display:flex;gap:8px}.control{width:58px;height:58px;border:1px solid rgba(255,255,255,.2);border-radius:17px;background:rgba(13,21,32,.78);color:white;font-size:24px;font-weight:900;backdrop-filter:blur(12px);box-shadow:0 8px 22px rgba(0,0,0,.25);touch-action:none;user-select:none;-webkit-user-select:none}.control.gas{height:72px;background:linear-gradient(160deg,#1b6c66,#103d43);border-color:rgba(97,228,244,.4);font-size:12px;letter-spacing:.08em}.control.brake{height:62px;background:linear-gradient(160deg,#773e48,#42232e);border-color:rgba(255,130,140,.35);font-size:11px;letter-spacing:.06em}.control.active{filter:brightness(1.35);box-shadow:0 0 0 3px rgba(97,228,244,.14),0 8px 22px rgba(0,0,0,.25)}
+    .bottom-panel{position:fixed;z-index:4;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}.status{max-width:42%;padding:10px 13px;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(12px);font-size:11px;color:#c8d2df;line-height:1.45}.status strong{color:#fff}.controls{display:flex;align-items:flex-end;gap:12px;pointer-events:auto}.steer-group{display:flex;gap:8px}.control{width:58px;height:58px;border:1px solid rgba(255,255,255,.2);border-radius:17px;background:rgba(13,21,32,.78);color:white;font-size:24px;font-weight:900;backdrop-filter:blur(12px);box-shadow:0 8px 22px rgba(0,0,0,.25);touch-action:none;user-select:none;-webkit-user-select:none}.control.gas{height:72px;background:linear-gradient(160deg,#1b6c66,#103d43);border-color:rgba(97,228,244,.4);font-size:12px;letter-spacing:.08em}.control.brake{height:62px;background:linear-gradient(160deg,#773e48,#42232e);border-color:rgba(255,130,140,.35);font-size:11px;letter-spacing:.06em}.control.reverse{height:56px;background:linear-gradient(160deg,#66518b,#33294f);border-color:rgba(190,160,255,.38);font-size:11px;letter-spacing:.04em}.control.active{filter:brightness(1.35);box-shadow:0 0 0 3px rgba(97,228,244,.14),0 8px 22px rgba(0,0,0,.25)}
     .overlay{position:fixed;z-index:10;inset:0;display:grid;place-items:center;padding:20px;background:rgba(3,7,12,.58);backdrop-filter:blur(8px)}.dialog{width:min(440px,100%);padding:25px;border:1px solid rgba(255,255,255,.15);border-radius:23px;background:linear-gradient(145deg,#172536,#0b121e);box-shadow:0 25px 90px rgba(0,0,0,.48)}.eyebrow{font-size:10px;color:var(--cyan);letter-spacing:.2em;font-weight:900}.dialog h1{font-size:27px;margin:9px 0 8px;letter-spacing:-.04em}.dialog p{color:#b5c0ce;font-size:13px;line-height:1.7;margin:0 0 18px}.feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:17px 0 20px}.feature{border:1px solid var(--line);background:rgba(255,255,255,.035);padding:11px;border-radius:12px}.feature b{display:block;font-size:12px}.feature span{display:block;font-size:10px;color:#9eabba;margin-top:4px}.primary{width:100%;border:0;border-radius:13px;padding:14px;background:linear-gradient(100deg,#3bc5d6,#4e8df0);color:#06131b;font-size:14px;font-weight:950;letter-spacing:.04em;cursor:pointer}.secondary{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:13px;padding:12px;background:transparent;color:#e8edf4;font-size:12px;font-weight:800;cursor:pointer}.result-big{font-size:38px;font-weight:950;letter-spacing:-.05em;margin:8px 0}.hidden{display:none!important}.toast{position:fixed;z-index:8;top:72px;left:50%;transform:translateX(-50%);padding:10px 14px;border-radius:10px;background:#132331;border:1px solid rgba(97,228,244,.35);font-size:12px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}
     @media(max-width:600px){.topbar{padding-left:12px;padding-right:12px}.brand-name{font-size:11px}.top-actions .glass-btn{padding:9px 10px}.hud{top:76px;left:10px;right:10px}.hud-card{padding:9px 11px}.speed{font-size:29px}.mini-stat{min-width:58px}.mini-value{font-size:15px}.bottom-panel{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}.status{font-size:9px;max-width:31%;padding:8px}.controls{gap:7px}.control{width:48px;height:52px;border-radius:14px}.control.gas{height:65px}.control.brake{height:56px}.steer-group{gap:6px}}
     @media(max-height:520px){.hud{top:62px}.bottom-panel{bottom:7px}.control{height:45px}.control.gas{height:54px}.control.brake{height:48px}.status{display:none}}
+    @media(orientation:portrait) and (max-width:700px){
+      .bottom-panel{left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));align-items:flex-end}
+      .status{display:none}
+      .controls{width:100%;justify-content:space-between;align-items:flex-end;gap:8px}
+      .steer-group{gap:8px;order:0}
+      .control{width:54px;height:58px}
+      .control.brake,.control.reverse{height:56px}
+      .control.gas{height:68px}
+    }
   </style>
 </head>
 <body>
@@ -35,6 +44,7 @@
     <div class="controls">
       <div class="steer-group"><button class="control" id="left" aria-label="左に曲がる">◀</button><button class="control" id="right" aria-label="右に曲がる">▶</button></div>
       <button class="control brake" id="brake" aria-label="ブレーキ">BRAKE</button>
+      <button class="control reverse" id="reverse" aria-label="バック">BACK</button>
       <button class="control gas" id="gas" aria-label="アクセル">ACCEL</button>
     </div>
   </div>
@@ -170,7 +180,7 @@
     for(const x of [-.82,.82]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.14,.08),tailMat);lamp.position.set(x,.95,2.34);car.add(lamp);}
 
     const startPos=centerAt(startT).addScaledVector(tangentAt(startT),-4);car.position.set(startPos.x,0,startPos.z);car.rotation.y=-Math.PI/2;
-    const state={speed:0,yaw:-Math.PI/2,started:false,finished:false,elapsed:0,lastAngle:Math.PI*1.5,hasLeftStart:false,lap:0,gas:false,brake:false,left:false,right:false};
+    const state={speed:0,yaw:-Math.PI/2,started:false,finished:false,elapsed:0,lastAngle:Math.PI*1.5,hasLeftStart:false,lap:0,gas:false,brake:false,reverse:false,left:false,right:false};
     const clock=new THREE.Clock();
     const v3=(x,y,z)=>new THREE.Vector3(x,y,z);
     const tmpTarget=new THREE.Vector3();
@@ -178,7 +188,7 @@
     function nearestTrackDistance(x,z){let best=Infinity,bestT=0;for(let i=0;i<180;i++){const t=i/180*Math.PI*2,p=centerAt(t),d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;bestT=t;}}return {distance:Math.sqrt(best),t:bestT};}
     function formatTime(ms){const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,mm=Math.floor(ms%1000);return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(mm).padStart(3,'0')}`;}
     function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),1800);}
-    function resetRace(){state.speed=0;state.yaw=-Math.PI/2;state.elapsed=0;state.lastAngle=Math.PI*1.5;state.hasLeftStart=false;state.lap=0;state.finished=false;state.started=false;state.gas=false;state.brake=false;state.left=false;state.right=false;car.position.copy(startPos);car.rotation.y=state.yaw;document.getElementById('lap').textContent='0 / 3';document.getElementById('time').textContent='00:00.000';document.getElementById('speed').textContent='0';document.getElementById('gear').textContent='N';document.getElementById('stateTitle').textContent='READY';document.getElementById('stateText').textContent='アクセルでスタート。コースを3周しよう。';document.getElementById('finishOverlay').classList.add('hidden');}
+    function resetRace(){state.speed=0;state.yaw=-Math.PI/2;state.elapsed=0;state.lastAngle=Math.PI*1.5;state.hasLeftStart=false;state.lap=0;state.finished=false;state.started=false;state.gas=false;state.brake=false;state.reverse=false;state.left=false;state.right=false;car.position.copy(startPos);car.rotation.y=state.yaw;document.getElementById('lap').textContent='0 / 3';document.getElementById('time').textContent='00:00.000';document.getElementById('speed').textContent='0';document.getElementById('gear').textContent='N';document.getElementById('stateTitle').textContent='READY';document.getElementById('stateText').textContent='アクセルでスタート。コースを3周しよう。';document.getElementById('finishOverlay').classList.add('hidden');}
     function startRace(){resetRace();state.started=true;document.getElementById('startOverlay').classList.add('hidden');document.getElementById('stateTitle').textContent='RACING';document.getElementById('stateText').textContent='コースを3周してゴール！';toast('GOOD LUCK!');}
     function finishRace(){state.finished=true;state.speed=0;document.getElementById('finalTime').textContent=formatTime(state.elapsed);document.getElementById('finishOverlay').classList.remove('hidden');document.getElementById('stateTitle').textContent='FINISHED';document.getElementById('stateText').textContent='レース完了！';}
 
@@ -186,12 +196,18 @@
       if(state.started&&!state.finished){
         state.elapsed+=dt*1000;
         const maxSpeed=54;
-        if(state.gas)state.speed+=30*dt;else state.speed-=8*dt;
-        if(state.brake)state.speed-=48*dt;
-        state.speed=THREE.MathUtils.clamp(state.speed,0,maxSpeed);
+        if(state.reverse){
+          if(state.speed>0)state.speed-=52*dt;
+          else state.speed-=18*dt;
+        }else{
+          if(state.gas){if(state.speed<0)state.speed+=52*dt;else state.speed+=30*dt;}
+          else state.speed-=8*dt;
+        }
+        if(state.brake)state.speed-=Math.sign(state.speed||1)*48*dt;
+        state.speed=THREE.MathUtils.clamp(state.speed,-18,maxSpeed);
         const steer=(state.left?1:0)-(state.right?1:0);
-        const steerPower=(.55+state.speed/54*1.35);
-        if(state.speed>1)state.yaw+=steer*steerPower*dt*(state.speed/54);
+        const steerPower=(.55+Math.abs(state.speed)/54*1.35);
+        if(Math.abs(state.speed)>1)state.yaw+=steer*steerPower*dt*(Math.abs(state.speed)/54)*(state.speed>=0?1:-1);
         const forward=v3(-Math.sin(state.yaw),0,-Math.cos(state.yaw));
         car.position.addScaledVector(forward,state.speed*dt);
         car.rotation.y=state.yaw;
@@ -215,7 +231,7 @@
         state.lastAngle=normalized;
         document.getElementById('time').textContent=formatTime(state.elapsed);
         document.getElementById('speed').textContent=String(Math.round(state.speed*3.6));
-        document.getElementById('gear').textContent=state.speed<1?'N':String(Math.min(6,Math.max(1,Math.ceil(state.speed/9))));
+        document.getElementById('gear').textContent=state.speed< -1?'R':state.speed<1?'N':String(Math.min(6,Math.max(1,Math.ceil(state.speed/9))));
       }
       const forward=v3(-Math.sin(state.yaw),0,-Math.cos(state.yaw));
       const desired=car.position.clone().addScaledVector(forward,-10.5).add(v3(0,5.2,0));
@@ -228,11 +244,11 @@
     addEventListener('resize',resize);
     addEventListener('contextmenu',e=>e.preventDefault());
     const bindHold=(id,key)=>{const el=document.getElementById(id);const down=e=>{e.preventDefault();state[key]=true;el.classList.add('active');};const up=e=>{e.preventDefault();state[key]=false;el.classList.remove('active');};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up));};
-    bindHold('gas','gas');bindHold('brake','brake');bindHold('left','left');bindHold('right','right');
-    const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+    bindHold('gas','gas');bindHold('brake','brake');bindHold('reverse','reverse');bindHold('left','left');bindHold('right','right');
+    const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'reverse',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
     addEventListener('keydown',e=>{const k=keys[e.code];if(k){e.preventDefault();state[k]=true;}});
     addEventListener('keyup',e=>{const k=keys[e.code];if(k){e.preventDefault();state[k]=false;}});
-    addEventListener('blur',()=>{state.gas=state.brake=state.left=state.right=false;});
+    addEventListener('blur',()=>{state.gas=state.brake=state.reverse=state.left=state.right=false;});
     document.getElementById('startBtn').addEventListener('click',startRace);
     document.getElementById('laterBtn').addEventListener('click',()=>document.getElementById('startOverlay').classList.add('hidden'));
     document.getElementById('resetBtn').addEventListener('click',()=>{resetRace();document.getElementById('startOverlay').classList.remove('hidden');});
