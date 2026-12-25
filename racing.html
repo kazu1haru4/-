@@ -213,17 +213,22 @@
         car.rotation.y=state.yaw;
         wheels.forEach(w=>{w.rotation.x-=state.speed*dt*1.8;});
         const road=nearestTrackDistance(car.position.x,car.position.z);
-        if(road.distance>TRACK.width/2-1.2){state.speed=Math.max(0,state.speed-(road.distance>TRACK.width/2+8?23:12)*dt);}
-        // Fence collision: keep the car from passing through the rail and sharply reduce speed.
-        const fenceLimit=TRACK.width/2+1.9;
-        if(road.distance>fenceLimit){
-          const trackCenter=centerAt(road.t);
-          const away=car.position.clone().sub(trackCenter);
-          if(away.lengthSq()>0.0001){
-            away.normalize();
-            car.position.copy(trackCenter).addScaledVector(away,fenceLimit-0.12);
-          }
-          state.speed*=0.42;
+        const trackCenter=centerAt(road.t);
+        const trackTangent=tangentAt(road.t);
+        const trackSide=sideAt(road.t);
+        const offset=car.position.clone().sub(trackCenter);
+        const lateral=offset.dot(trackSide);
+        const longitudinal=offset.dot(trackTangent);
+        if(Math.abs(lateral)>TRACK.width/2-1.2){
+          // Slow down near the edge, regardless of whether the car is moving forward or backward.
+          state.speed*=Math.max(0,1-1.8*dt);
+        }
+        // Keep the car on the track side of the guardrail using the track's local normal.
+        const fenceLimit=TRACK.width/2+1.65;
+        if(Math.abs(lateral)>fenceLimit){
+          const safeLateral=Math.sign(lateral)*fenceLimit;
+          car.position.copy(trackCenter).addScaledVector(trackTangent,longitudinal).addScaledVector(trackSide,safeLateral);
+          state.speed*=0.48;
         }
         const angle=Math.atan2(car.position.z/TRACK.rz,car.position.x/TRACK.rx);const normalized=(angle+Math.PI*2)%(Math.PI*2);
         if(normalized>5.1)state.hasLeftStart=true;
@@ -243,12 +248,28 @@
     function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));}
     addEventListener('resize',resize);
     addEventListener('contextmenu',e=>e.preventDefault());
-    const bindHold=(id,key)=>{const el=document.getElementById(id);const down=e=>{e.preventDefault();state[key]=true;el.classList.add('active');};const up=e=>{e.preventDefault();state[key]=false;el.classList.remove('active');};el.addEventListener('pointerdown',down);['pointerup','pointercancel','pointerleave'].forEach(n=>el.addEventListener(n,up));};
+    const bindHold=(id,key)=>{
+      const el=document.getElementById(id);
+      const release=()=>{state[key]=false;el.classList.remove('active');};
+      el.addEventListener('pointerdown',e=>{
+        e.preventDefault();
+        state[key]=true;
+        el.classList.add('active');
+        try{el.setPointerCapture(e.pointerId);}catch(_){}
+      });
+      el.addEventListener('pointerup',e=>{e.preventDefault();release();});
+      el.addEventListener('pointercancel',release);
+      el.addEventListener('lostpointercapture',release);
+      window.addEventListener('pointerup',release);
+      window.addEventListener('pointercancel',release);
+      window.addEventListener('blur',release);
+    };
     bindHold('gas','gas');bindHold('brake','brake');bindHold('reverse','reverse');bindHold('left','left');bindHold('right','right');
     const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'reverse',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
     addEventListener('keydown',e=>{const k=keys[e.code];if(k){e.preventDefault();state[k]=true;}});
     addEventListener('keyup',e=>{const k=keys[e.code];if(k){e.preventDefault();state[k]=false;}});
     addEventListener('blur',()=>{state.gas=state.brake=state.reverse=state.left=state.right=false;});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){state.gas=state.brake=state.reverse=state.left=state.right=false;}});
     document.getElementById('startBtn').addEventListener('click',startRace);
     document.getElementById('laterBtn').addEventListener('click',()=>document.getElementById('startOverlay').classList.add('hidden'));
     document.getElementById('resetBtn').addEventListener('click',()=>{resetRace();document.getElementById('startOverlay').classList.remove('hidden');});
