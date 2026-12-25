@@ -259,19 +259,29 @@
     addEventListener('contextmenu',e=>e.preventDefault());
     const bindHold=(id,key)=>{
       const el=document.getElementById(id);
-      const release=()=>{state[key]=false;el.classList.remove('active');};
+      const activePointers=new Set();
+      const releasePointer=e=>{
+        if(e && activePointers.has(e.pointerId))activePointers.delete(e.pointerId);
+        if(activePointers.size===0){
+          state[key]=false;
+          el.classList.remove('active');
+        }
+      };
       el.addEventListener('pointerdown',e=>{
         e.preventDefault();
+        activePointers.add(e.pointerId);
         state[key]=true;
         el.classList.add('active');
         try{el.setPointerCapture(e.pointerId);}catch(_){}
       });
-      el.addEventListener('pointerup',e=>{e.preventDefault();release();});
-      el.addEventListener('pointercancel',release);
-      el.addEventListener('lostpointercapture',release);
-      window.addEventListener('pointerup',release);
-      window.addEventListener('pointercancel',release);
-      window.addEventListener('blur',release);
+      el.addEventListener('pointerup',e=>{e.preventDefault();releasePointer(e);});
+      el.addEventListener('pointercancel',releasePointer);
+      el.addEventListener('lostpointercapture',releasePointer);
+      window.addEventListener('blur',()=>{
+        activePointers.clear();
+        state[key]=false;
+        el.classList.remove('active');
+      });
     };
     bindHold('gas','gas');bindHold('brake','brake');bindHold('reverse','reverse');bindHold('left','left');bindHold('right','right');
     const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'reverse',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
