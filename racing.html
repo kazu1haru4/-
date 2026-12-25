@@ -196,14 +196,23 @@
       if(state.started&&!state.finished){
         state.elapsed+=dt*1000;
         const maxSpeed=54;
+        // Reverse is only possible while the BACK control is actively held.
+        // Coasting and braking always bring the car to a stop, never into reverse.
         if(state.reverse){
-          if(state.speed>0)state.speed-=52*dt;
+          if(state.speed>0)state.speed=Math.max(0,state.speed-52*dt);
           else state.speed-=18*dt;
+        }else if(state.gas){
+          if(state.speed<0)state.speed=Math.min(0,state.speed+52*dt);
+          else state.speed+=30*dt;
         }else{
-          if(state.gas){if(state.speed<0)state.speed+=52*dt;else state.speed+=30*dt;}
-          else state.speed-=8*dt;
+          if(state.speed>0)state.speed=Math.max(0,state.speed-8*dt);
+          else if(state.speed<0)state.speed=Math.min(0,state.speed+8*dt);
+          else state.speed=0;
         }
-        if(state.brake)state.speed-=Math.sign(state.speed||1)*48*dt;
+        if(state.brake){
+          if(state.speed>0)state.speed=Math.max(0,state.speed-48*dt);
+          else if(state.speed<0)state.speed=Math.min(0,state.speed+48*dt);
+        }
         state.speed=THREE.MathUtils.clamp(state.speed,-18,maxSpeed);
         const steer=(state.left?1:0)-(state.right?1:0);
         const steerPower=(.55+Math.abs(state.speed)/54*1.35);
